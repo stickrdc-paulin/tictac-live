@@ -1,7 +1,10 @@
 # TIC-23 — TICTAC Studio Régie 1.2.1
 
 **Date (Africa/Lubumbashi)** : 2026-11-30 ~23:50 UTC+2  
-**Statut** : exigences UI + install OK ; Release GitHub v1.2.1
+**Statut** : exigences UI + install OK ; Release GitHub v1.2.1 publiée  
+**PR** : https://github.com/stickrdc-paulin/tictac-live/pull/9  
+**Release** : https://github.com/stickrdc-paulin/tictac-live/releases/tag/v1.2.1  
+**Branche** : `cursor/studio-features-setup-121-4a33`
 
 ## Livrables
 
