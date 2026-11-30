@@ -63,6 +63,7 @@ function Find-ISCC {
     $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
     $candidates = @(
+        "${env:LOCALAPPDATA}\Programs\Inno Setup 6\ISCC.exe",
         "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
         "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
     )
@@ -100,21 +101,24 @@ if (-not $SkipSign) {
 $downloads = Join-Path (Split-Path -Parent $Root) 'downloads'
 if (Test-Path -LiteralPath $downloads) {
     $setupName = "TICTAC-Studio-Regie-Setup-$version.exe"
+    $exeName = "TICTAC-Studio-Regie-$version.exe"
     Copy-Item -LiteralPath $setup -Destination (Join-Path $downloads $setupName) -Force
+    Copy-Item -LiteralPath $setup -Destination (Join-Path $downloads 'TICTAC-Studio-Regie-Setup.exe') -Force
+    Copy-Item -LiteralPath $exe -Destination (Join-Path $downloads $exeName) -Force
     Copy-Item -LiteralPath $exe -Destination (Join-Path $downloads 'TICTAC-Studio-Regie.exe') -Force
     $indexPath = Join-Path $downloads 'index.json'
     if (Test-Path -LiteralPath $indexPath) {
         try {
             $idx = Get-Content -LiteralPath $indexPath -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($idx.windows_studio) {
-                $exeName = "TICTAC-Studio-Regie-$version.exe"
                 $idx.windows_studio.version = $version
                 $idx.windows_studio.filename = $exeName
                 # Binaires uniquement via GitHub Releases (jamais Verpex / tictachebdo.cd).
                 $idx.windows_studio.download = "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/TICTAC-Studio-Regie.exe"
                 $idx.windows_studio.github_release = "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/$exeName"
-                $idx.windows_studio.setup_github_release = "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/$setupName"
+                $idx.windows_studio.setup_github_release = "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/TICTAC-Studio-Regie-Setup.exe"
                 $idx.windows_studio.host = "github"
+                $idx.windows_studio.update_note = "Source unique : GitHub Releases. Jamais Verpex / tictachebdo.cd / stickrdc.cd."
                 ($idx | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $indexPath -Encoding UTF8
                 Write-Host "[build] index.json windows_studio → $version / $exeName"
             }

@@ -15,11 +15,12 @@
   "windows_studio": {
     "name": "TICTAC Studio Regie",
     "platform": "windows",
-    "version": "1.2.0",
-    "filename": "TICTAC-Studio-Regie-1.2.0.exe",
+    "version": "1.2.1",
+    "filename": "TICTAC-Studio-Regie-1.2.1.exe",
     "github": "https://github.com/stickrdc-paulin/tictac-live",
     "download": "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/TICTAC-Studio-Regie.exe",
-    "github_release": "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/TICTAC-Studio-Regie-1.2.0.exe",
+    "github_release": "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/TICTAC-Studio-Regie-1.2.1.exe",
+    "setup_github_release": "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/TICTAC-Studio-Regie-Setup.exe",
     "audience": "admin",
     "host": "github",
     "update_note": "Source unique : GitHub Releases. index.json = catalogue secours (raw). Jamais Verpex / tictachebdo.cd / stickrdc.cd."

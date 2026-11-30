@@ -11,9 +11,9 @@ Catalogue : [`downloads/index.json`](downloads/index.json)
 | App | Public | Dossier | Fichier téléchargé (versionné) |
 |-----|--------|---------|--------------------------------|
 | **TICTAC LIVE** | Reporters (Android) | `android-shell/` | `TICTAC-LIVE-1.2.0.apk` |
-| **TICTAC Studio Regie** | Admin / régisseur (Windows) | `windows-studio/` | `TICTAC-Studio-Regie-1.2.0.exe` |
+| **TICTAC Studio Regie** | Admin / régisseur (Windows) | `windows-studio/` | `TICTAC-Studio-Regie-1.2.1.exe` |
 
-Versions sources : `android-shell/VERSION` et `windows-studio/VERSION` (actuellement **1.2.0**).
+Versions sources : `android-shell/VERSION` (**1.2.0**) et `windows-studio/VERSION` (**1.2.1**).
 
 ## Usage reporters
 
@@ -70,7 +70,8 @@ Pas de `.exe` / `.apk` sur Verpex, tictachebdo.cd, stickrdc.cd, WHMCS, CDN perso
 Publier les binaires dans GitHub Releases (`latest`) **avec le numéro de version dans le nom** + alias stables :
 
 - `TICTAC-LIVE-1.2.0.apk` + alias `TICTAC-LIVE.apk`
-- `TICTAC-Studio-Regie-1.2.0.exe` + alias `TICTAC-Studio-Regie.exe` (portable ; Setup Inno optionnel)
+- `TICTAC-Studio-Regie-1.2.1.exe` + alias `TICTAC-Studio-Regie.exe` (portable)
+- `TICTAC-Studio-Regie-Setup-1.2.1.exe` + alias `TICTAC-Studio-Regie-Setup.exe` (Inno ; retire les anciennes versions)
 - URLs stables : `releases/latest/download/…`
 
 Mettre à jour `downloads/index.json` sur `main` (catalogue secours → URLs `releases/latest`). Les apps (Windows + Android) interrogent l’API Releases en premier.

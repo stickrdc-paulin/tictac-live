@@ -1,0 +1,39 @@
+{
+  "task": "TIC-23",
+  "version": "1.2.1",
+  "zone": "Africa/Lubumbashi",
+  "validated_at": "2026-11-30T23:50:00+02:00",
+  "install": {
+    "path": "C:\\Users\\Admin\\AppData\\Local\\TICTAC-Studio\\TICTAC-Studio-Regie.exe",
+    "version_txt": "1.2.1",
+    "file_version": "1.2.1",
+    "product_version": "1.2.1",
+    "app_id": "{8F3C2A1B-9D4E-4B6A-A7C1-2E5F8D0B91A3}"
+  },
+  "api": {
+    "version": {"ok": true, "version": "1.2.1"},
+    "update": {
+      "ok": true,
+      "available": false,
+      "local": "1.2.1",
+      "remote": "1.2.0",
+      "source": "github_releases",
+      "html_url": "https://github.com/stickrdc-paulin/tictac-live/releases/tag/v1.2.0"
+    },
+    "playlists_play_mode": "shuffle_cycle"
+  },
+  "ui_checks": {
+    "tabs": ["Reporteurs", "Playlist", "Jingles", "Diffusion"],
+    "playlist_modes": ["sequential", "random", "shuffle_cycle"],
+    "stream_protocols": ["icecast", "shoutcast"],
+    "offline_messaging": true
+  },
+  "proofs": [
+    "studio-window-0.png",
+    "studio-1.2.1-reporters.png",
+    "studio-1.2.1-playlist.png",
+    "studio-1.2.1-jingles.png",
+    "studio-1.2.1-diffusion.png"
+  ],
+  "verpex_binaries": false
+}
