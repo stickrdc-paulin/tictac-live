@@ -6,6 +6,7 @@ __pycache__/
 **/build/
 local.properties
 *.iml
+# Binaires apps : jamais commités — publication uniquement via GitHub Releases.
 *.apk
 *.aab
 *.exe
@@ -25,5 +26,8 @@ windows-studio/.env
 *.p7b
 windows-studio/**/__pycache__/
 **/__pycache__/
+# Miroir local de build seulement ; le dépôt garde downloads/index.json (URLs GitHub).
 downloads/*.exe
 downloads/*.apk
+downloads/*.aab
+!downloads/index.json

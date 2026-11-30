@@ -28,7 +28,7 @@ Versions sources : `android-shell/VERSION` et `windows-studio/VERSION` (actuelle
 2. Mon compte → **Télécharger TICTAC Studio (Windows)** → Setup versionné
 3. Installer sur le PC studio (même AppId Inno → met à jour `%LOCALAPPDATA%\TICTAC-Studio`)
 4. Sélectionner jusqu’à 3 reporters en mix
-5. Au lancement, l’app consulte `index.json` et ouvre le Setup distant si une version plus récente est publiée
+5. Au lancement, l’app consulte GitHub Releases (`/update`) et propose le téléchargement distant si une version plus récente est publiée
 
 ## Build
 
@@ -39,7 +39,7 @@ cd android-shell
 .\build-release.ps1
 ```
 
-Sortie : `downloads/TICTAC-LIVE-<version>.apk` + mise à jour de `downloads/index.json`.
+Sortie locale (non commitée) : `downloads/TICTAC-LIVE-<version>.apk` + mise à jour de `downloads/index.json` (URLs GitHub Releases uniquement).
 
 Ou Android Studio → Assemble Release (nom `TICTAC-LIVE-<versionName>` via `archivesBaseName`).
 
@@ -59,10 +59,13 @@ cd windows-studio
 build-release.bat
 ```
 
-Sorties : `dist\TICTAC-Studio-Regie.exe` et `dist\installer\TICTAC-Studio-Regie-Setup-<version>.exe`, miroir dans `downloads/`.  
+Sorties : `dist\TICTAC-Studio-Regie.exe` et `dist\installer\TICTAC-Studio-Regie-Setup-<version>.exe`, miroir local optionnel dans `downloads/` (gitignoré).  
 Signature : variables `TICTAC_CODE_SIGN_*` (voir `windows-studio/.env.example`). Aucun certificat dans le dépôt.
 
 ## Releases
+
+**Source unique des binaires** : GitHub Releases du dépôt `stickrdc-paulin/tictac-live`.  
+Pas de `.exe` / `.apk` sur Verpex, tictachebdo.cd, stickrdc.cd, WHMCS, CDN perso, ni `www/downloads`.
 
 Publier les binaires dans GitHub Releases (`latest`) **avec le numéro de version dans le nom** + alias stables :
 
@@ -70,9 +73,9 @@ Publier les binaires dans GitHub Releases (`latest`) **avec le numéro de versio
 - `TICTAC-Studio-Regie-1.2.0.exe` + alias `TICTAC-Studio-Regie.exe` (portable ; Setup Inno optionnel)
 - URLs stables : `releases/latest/download/…`
 
-Mettre à jour `downloads/index.json` (déjà en `releases/latest`). Pas d’upload exe/apk sur Verpex — GitHub Releases est la source.
+Mettre à jour `downloads/index.json` sur `main` (catalogue secours → URLs `releases/latest`). Les apps (Windows + Android) interrogent l’API Releases en premier.
 
-Les boutons WordPress (`stick-tth-live-apps.php`) lisent l’API GitHub Releases / ces URLs.
+Les boutons WordPress (`stick-tth-live-apps.php`, hors repo) doivent pointer exclusivement vers ces URLs GitHub.
 
 ## Streaming public
 

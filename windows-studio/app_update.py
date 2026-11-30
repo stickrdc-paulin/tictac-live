@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Vérification de mise à jour TICTAC Studio via GitHub Releases."""
+"""Vérification de mise à jour TICTAC Studio via GitHub Releases uniquement."""
 from __future__ import annotations
 
 import json
@@ -16,19 +16,26 @@ GITHUB_API_LATEST = (
     "https://api.github.com/repos/stickrdc-paulin/tictac-live/releases/latest"
 )
 GITHUB_HTML_LATEST = "https://github.com/stickrdc-paulin/tictac-live/releases/latest"
+RELEASES_DOWNLOAD_PREFIX = (
+    "https://github.com/stickrdc-paulin/tictac-live/releases/"
+)
 # Noms stables republés à chaque Release (ne changent pas avec le numéro de version).
 STABLE_EXE_NAMES = (
     "TICTAC-Studio-Regie.exe",
     "TICTAC-Studio-Regie-Setup.exe",
 )
-INDEX_URLS = (
-    "https://raw.githubusercontent.com/stickrdc-paulin/tictac-live/main/downloads/index.json",
-    "https://tictachebdo.cd/wp-content/uploads/tictac-live/index.json",
+# Catalogue JSON sur raw GitHub seulement (jamais Verpex / tictachebdo.cd).
+INDEX_URL = (
+    "https://raw.githubusercontent.com/stickrdc-paulin/tictac-live/main/downloads/index.json"
 )
 
 _UA = "TICTAC-Studio-Regie/" + APP_VERSION
 _cache_lock = threading.Lock()
 _cache: dict[str, Any] | None = None
+
+
+def is_github_release_download(url: str) -> bool:
+    return bool(url) and url.startswith(RELEASES_DOWNLOAD_PREFIX)
 
 
 def _parse_semver(value: str) -> tuple[int, int, int]:
@@ -48,6 +55,13 @@ def is_newer(remote: str, local: str) -> bool:
     return _parse_semver(remote) > _parse_semver(local)
 
 
+def _stable_latest_url(name: str = STABLE_EXE_NAMES[0]) -> str:
+    return (
+        "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/"
+        + name
+    )
+
+
 def _pick_windows_asset(assets: list[dict[str, Any]], tag: str) -> tuple[str, str]:
     """Retourne (filename, browser_download_url) pour Windows."""
     by_name = {
@@ -63,16 +77,12 @@ def _pick_windows_asset(assets: list[dict[str, Any]], tag: str) -> tuple[str, st
     ]
     for name in preferred:
         url = by_name.get(name) or ""
-        if url:
+        if is_github_release_download(url):
             return name, url
     for name, url in by_name.items():
-        if name.lower().endswith(".exe") and url:
+        if name.lower().endswith(".exe") and is_github_release_download(url):
             return name, url
-    latest_stable = (
-        "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/"
-        + STABLE_EXE_NAMES[0]
-    )
-    return STABLE_EXE_NAMES[0], latest_stable
+    return STABLE_EXE_NAMES[0], _stable_latest_url()
 
 
 def _from_github_api(timeout: float) -> dict[str, Any] | None:
@@ -108,40 +118,40 @@ def _from_github_api(timeout: float) -> dict[str, Any] | None:
 
 
 def _from_index_json(timeout: float) -> dict[str, Any] | None:
-    for url in INDEX_URLS:
-        try:
-            r = requests.get(
-                url,
-                timeout=timeout,
-                headers={"Accept": "application/json", "User-Agent": _UA},
-            )
-            if r.status_code != 200:
-                continue
-            data = r.json()
-            win = data.get("windows_studio") if isinstance(data, dict) else None
-            if not isinstance(win, dict) or not win.get("version"):
-                continue
-            download = (
-                str(win.get("download") or "").strip()
-                or str(win.get("github_release") or "").strip()
-                or str(win.get("setup_github_release") or "").strip()
-            )
-            ver = str(win.get("version") or "").strip().lstrip("vV")
-            return {
-                "version": ver,
-                "tag": "v" + ver,
-                "filename": str(win.get("filename") or STABLE_EXE_NAMES[0]),
-                "download": download,
-                "html_url": GITHUB_HTML_LATEST,
-                "source": "index_json",
-            }
-        except (OSError, ValueError, json.JSONDecodeError, requests.RequestException):
-            continue
-    return None
+    try:
+        r = requests.get(
+            INDEX_URL,
+            timeout=timeout,
+            headers={"Accept": "application/json", "User-Agent": _UA},
+        )
+        if r.status_code != 200:
+            return None
+        data = r.json()
+        win = data.get("windows_studio") if isinstance(data, dict) else None
+        if not isinstance(win, dict) or not win.get("version"):
+            return None
+        download = (
+            str(win.get("download") or "").strip()
+            or str(win.get("github_release") or "").strip()
+            or str(win.get("setup_github_release") or "").strip()
+        )
+        if not is_github_release_download(download):
+            download = _stable_latest_url()
+        ver = str(win.get("version") or "").strip().lstrip("vV")
+        return {
+            "version": ver,
+            "tag": "v" + ver,
+            "filename": str(win.get("filename") or STABLE_EXE_NAMES[0]),
+            "download": download,
+            "html_url": GITHUB_HTML_LATEST,
+            "source": "index_json",
+        }
+    except (OSError, ValueError, json.JSONDecodeError, requests.RequestException):
+        return None
 
 
 def fetch_windows_meta(timeout: float = 4.0) -> dict[str, Any] | None:
-    """Métadonnées de la dernière Release Windows (GitHub d’abord, index en secours)."""
+    """Métadonnées de la dernière Release Windows (GitHub API, index raw en secours)."""
     return _from_github_api(timeout) or _from_index_json(timeout)
 
 
@@ -176,6 +186,8 @@ def get_update_status(force: bool = False, timeout: float = 4.0) -> dict[str, An
     remote = str(meta.get("version") or "").strip()
     available = bool(remote) and is_newer(remote, local)
     download = str(meta.get("download") or "").strip()
+    if available and not is_github_release_download(download):
+        download = _stable_latest_url()
     status = {
         "ok": True,
         "available": available,
