@@ -23,7 +23,6 @@ STABLE_EXE_NAMES = (
 )
 INDEX_URLS = (
     "https://raw.githubusercontent.com/stickrdc-paulin/tictac-live/main/downloads/index.json",
-    "https://tictachebdo.cd/wp-content/uploads/tictac-live/index.json",
 )
 
 _UA = "TICTAC-Studio-Regie/" + APP_VERSION
