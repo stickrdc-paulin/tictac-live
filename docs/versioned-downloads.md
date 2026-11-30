@@ -1,21 +1,31 @@
 ﻿# Téléchargements versionnés et mises à jour
 
-## Principe : une Release GitHub suffit
+## Principe : GitHub Releases uniquement
+
+Les apps **TICTAC LIVE** (APK) et **TICTAC Studio Regie** (EXE) ne se téléchargent / ne se mettent à jour **que** depuis :
+
+`https://github.com/stickrdc-paulin/tictac-live/releases/...`
+
+(aliases `latest/download/…` ou assets taggés `vX.Y.Z`).
+
+**Interdit** comme source de binaires :
+
+- Verpex / cPanel (`wp-content/uploads/…`)
+- tictachebdo.cd, stickrdc.cd, WHMCS, CDN perso
+- chemins locaux `www/downloads` hébergeant des `.exe` / `.apk`
 
 Publier une **GitHub Release** (tag `vX.Y.Z` + assets) met à jour en même temps :
 
-1. **Mon compte** (WordPress) — liens + libellés de version via l'API Releases (cache 6 h)
-2. **TICTAC Studio (Windows)** — check in-app `GET /update` → GitHub Releases
-3. **Secours** — `downloads/index.json` (raw GitHub) si l'API est indisponible
-
-**Pas** de re-upload Verpex des EXE/APK.  
-**Pas** d'édition manuelle du plugin WP à chaque bump.
+1. **Mon compte** (WordPress) — liens + libellés via l'API Releases (cache 6 h)
+2. **TICTAC Studio (Windows)** — check in-app `GET /update` → API GitHub Releases
+3. **TICTAC LIVE (Android)** — `UpdateChecker` → API GitHub Releases
+4. **Secours catalogue** — `downloads/index.json` (raw GitHub) si l'API est indisponible ; les champs `download` pointent quand même vers Releases
 
 ## Assets à joindre à chaque Release
 
 | Rôle | Nom (obligatoire) | Optionnel versionné |
 |------|-------------------|---------------------|
-| APK stable (site + `latest/download`) | `TICTAC-LIVE.apk` | `TICTAC-LIVE-X.Y.Z.apk` |
+| APK stable (`latest/download`) | `TICTAC-LIVE.apk` | `TICTAC-LIVE-X.Y.Z.apk` |
 | EXE stable Windows | `TICTAC-Studio-Regie.exe` | `TICTAC-Studio-Regie-X.Y.Z.exe` |
 | Setup Inno (si build) | — | `TICTAC-Studio-Regie-Setup-X.Y.Z.exe` |
 
@@ -25,25 +35,33 @@ Les URLs stables `releases/latest/download/TICTAC-LIVE.apk` et `…/TICTAC-Studi
 
 1. Bump `windows-studio` / `android-shell` VERSION, rebuild.
 2. Créer la Release GitHub `vX.Y.Z` avec les assets (stables **et** versionnés).
-3. Mettre à jour `downloads/index.json` sur `main` (version + URLs) — secours catalogue.
-4. Rien à faire sur Verpex ni dans le mu-plugin (sauf premier déploiement du plugin dynamique).
+3. Mettre à jour `downloads/index.json` sur `main` (version + URLs GitHub) — secours catalogue.
+4. Aucun upload de binaire sur Verpex. Le mu-plugin WordPress ne doit servir que des URLs `github.com/.../releases/...`.
 
 ## Windows — check in-app
 
 - `windows-studio/app_update.py` interroge `api.github.com/.../releases/latest`.
+- Secours : `raw.githubusercontent.com/.../downloads/index.json` (pas tictachebdo.cd).
+- Toute URL de téléchargement hors préfixe Releases est rejetée / remplacée par l’alias stable GitHub.
 - Compare `tag_name` (sans `v`) à `APP_VERSION` locale.
 - UI : bandeau « Mise à jour disponible » + lien téléchargement (`/update`).
 - Hors ligne / erreur réseau → `available=false`, `offline=true` — **aucun** faux positif bloquant.
-- Ne force plus l'ouverture du navigateur au démarrage.
 
-## WordPress (Mon compte)
+## Android — check in-app
 
-Plugin `stick-tth-live-apps.php` (mu-plugin sur tictachebdo.cd) :
+- `UpdateChecker` interroge d’abord l’API GitHub Releases, puis `index.json` raw.
+- Ouvre uniquement une URL `github.com/stickrdc-paulin/tictac-live/releases/...`.
 
-- Catalogue : GitHub API → index.json → noms stables `latest/download`
-- Libellés : version lue dynamiquement (plus de constante produit hardcodée)
-- Transient `stick_tth_live_apps_catalog` (6 h)
+## WordPress (Mon compte) — hors repo
 
-## Android
+Plugin `stick-tth-live-apps.php` (mu-plugin sur cPanel tictache / tictachebdo.cd) :
 
-`UpdateChecker` peut continuer à lire `index.json` ; les tuiles Mon compte pointent déjà GitHub `latest`.
+- Doit résoudre le catalogue vers GitHub Releases uniquement
+- Ne doit plus proposer de fallback Verpex / `wp-content/uploads/tictac-live/*.apk|exe`
+- Si un vieux `index.json` reste sur Verpex, le supprimer ou le faire pointer exclusivement vers GitHub (idéalement supprimer le dossier uploads des binaires)
+
+## Dépôt — pas de binaires trackés
+
+- `.gitignore` ignore `*.exe`, `*.apk`, `downloads/*.exe`, `downloads/*.apk`
+- `downloads/` ne garde que `index.json` (catalogue → URLs GitHub)
+- Les scripts de build peuvent copier un miroir local dans `downloads/` pour packaging, mais ces fichiers ne sont **pas** commités

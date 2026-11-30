@@ -55,8 +55,10 @@ if (Test-Path -LiteralPath $indexPath) {
             $idx.android.version = $version
             $idx.android.versionCode = $code
             $idx.android.filename = $outName
-            $idx.android.download = "https://tictachebdo.cd/wp-content/uploads/tictac-live/$outName"
+            # Binaires uniquement via GitHub Releases (jamais Verpex / tictachebdo.cd).
+            $idx.android.download = "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/TICTAC-LIVE.apk"
             $idx.android.github_release = "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/$outName"
+            $idx.android.host = "github"
             ($idx | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $indexPath -Encoding UTF8
             Write-Host "[apk] index.json android → $version / $outName"
         }

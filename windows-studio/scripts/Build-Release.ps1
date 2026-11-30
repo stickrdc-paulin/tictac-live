@@ -107,13 +107,16 @@ if (Test-Path -LiteralPath $downloads) {
         try {
             $idx = Get-Content -LiteralPath $indexPath -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($idx.windows_studio) {
+                $exeName = "TICTAC-Studio-Regie-$version.exe"
                 $idx.windows_studio.version = $version
-                $idx.windows_studio.filename = $setupName
-                $idx.windows_studio.download = "https://tictachebdo.cd/wp-content/uploads/tictac-live/$setupName"
-                $idx.windows_studio.github_release = "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/$setupName"
-                $idx.windows_studio.setup_github_release = $idx.windows_studio.github_release
+                $idx.windows_studio.filename = $exeName
+                # Binaires uniquement via GitHub Releases (jamais Verpex / tictachebdo.cd).
+                $idx.windows_studio.download = "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/TICTAC-Studio-Regie.exe"
+                $idx.windows_studio.github_release = "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/$exeName"
+                $idx.windows_studio.setup_github_release = "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/$setupName"
+                $idx.windows_studio.host = "github"
                 ($idx | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $indexPath -Encoding UTF8
-                Write-Host "[build] index.json windows_studio → $version / $setupName"
+                Write-Host "[build] index.json windows_studio → $version / $exeName"
             }
         } catch {
             Write-Warning "index.json non mis à jour : $_"
