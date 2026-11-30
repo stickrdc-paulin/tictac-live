@@ -18,12 +18,14 @@ import threading
 import time
 from pathlib import Path
 
-from app_update import get_update_status
+from app_update import get_update_status, is_newer
 from auth_session import APP_DIR, APP_VERSION
 from local_server import start_server
 
 TITLE = f"TICTAC Studio — Régie {APP_VERSION}"
 EXE_NAME = "TICTAC-Studio-Regie.exe"
+EXE_GLOB = "TICTAC-Studio-Regie*.exe"
+SETUP_GLOB = "TICTAC-Studio-Regie-Setup*.exe"
 
 
 def _is_frozen() -> bool:
@@ -34,6 +36,15 @@ def _self_path() -> Path:
     if _is_frozen():
         return Path(sys.executable).resolve()
     return Path(__file__).resolve()
+
+
+def _read_installed_version(version_file: Path) -> str:
+    try:
+        if version_file.is_file():
+            return version_file.read_text(encoding="utf-8").strip().splitlines()[0].strip()
+    except OSError:
+        pass
+    return ""
 
 
 def _kill_other_instances() -> None:
@@ -53,12 +64,14 @@ def _kill_other_instances() -> None:
     except Exception:
         return
     for line in out.splitlines():
-        # "TICTAC-Studio-Regie.exe","1234","Session Name","1","12 345 K"
         parts = [p.strip().strip('"') for p in line.split(",")]
         if len(parts) < 2:
             continue
-        if parts[0].lower() != self_name and parts[0].lower() != EXE_NAME.lower():
-            continue
+        name = parts[0].lower()
+        if name != self_name and name != EXE_NAME.lower():
+            # Aussi tuer les copies versionnées / renommées TICTAC-Studio-Regie*.exe
+            if not name.startswith("tictac-studio-regie") or not name.endswith(".exe"):
+                continue
         try:
             pid = int(parts[1])
         except ValueError:
@@ -76,78 +89,176 @@ def _kill_other_instances() -> None:
             pass
 
 
-def _retire_old_copies(canonical: Path) -> None:
-    """Supprime / remplace les anciennes copies hors dossier d’installation."""
-    home = Path.home()
-    candidates = [
-        home / "Desktop" / EXE_NAME,
-        home / "OneDrive" / "Desktop" / EXE_NAME,
-        home / "Downloads" / EXE_NAME,
-        home / "Téléchargements" / EXE_NAME,
-        Path(r"E:\STICKHOSTING\tictac-live\windows-studio") / EXE_NAME,
-        Path(r"E:\STICKHOSTING\tictac-live\downloads") / EXE_NAME,
-    ]
-    for path in candidates:
+def _safe_unlink(path: Path) -> None:
+    try:
+        if not path.is_file():
+            return
+        path.unlink(missing_ok=True)
+    except Exception:
         try:
-            if not path.is_file():
-                continue
-            if path.resolve() == canonical.resolve():
-                continue
-            # Ne pas effacer le binaire en cours d’exécution
-            if _is_frozen() and path.resolve() == _self_path().resolve():
-                continue
-            path.unlink(missing_ok=True)
+            bak = path.with_suffix(path.suffix + ".old")
+            path.replace(bak)
+            bak.unlink(missing_ok=True)
         except Exception:
-            # Si verrouillé, tenter de remplacer au prochain lancement
+            pass
+
+
+def _candidate_dirs() -> list[Path]:
+    home = Path.home()
+    local = Path(os.environ.get("LOCALAPPDATA") or (home / "AppData" / "Local"))
+    prog = Path(os.environ.get("ProgramFiles") or r"C:\Program Files")
+    prog86 = Path(os.environ.get("ProgramFiles(x86)") or r"C:\Program Files (x86)")
+    return [
+        home / "Desktop",
+        home / "OneDrive" / "Desktop",
+        home / "Downloads",
+        home / "Téléchargements",
+        local / "TICTAC-Studio",
+        local / "Programs" / "TICTAC-Studio",
+        prog / "TICTAC-Studio",
+        prog / "TICTAC Studio Regie",
+        prog86 / "TICTAC-Studio",
+        prog86 / "TICTAC Studio Regie",
+        Path(r"E:\STICKHOSTING\tictac-live\windows-studio"),
+        Path(r"E:\STICKHOSTING\tictac-live\downloads"),
+    ]
+
+
+def _retire_old_copies(canonical: Path, also_self: bool = False) -> None:
+    """Supprime toutes les EXE/Setup TICTAC Studio hors copie canonique."""
+    protected: set[Path] = set()
+    try:
+        protected.add(canonical.resolve())
+    except Exception:
+        protected.add(canonical)
+    self_path = _self_path()
+    if _is_frozen() and not also_self:
+        try:
+            protected.add(self_path.resolve())
+        except Exception:
+            protected.add(self_path)
+
+    for folder in _candidate_dirs():
+        if not folder.is_dir():
+            continue
+        try:
+            matches = list(folder.glob(EXE_GLOB)) + list(folder.glob(SETUP_GLOB))
+        except OSError:
+            continue
+        for path in matches:
             try:
-                bak = path.with_suffix(".exe.old")
-                path.replace(bak)
-                bak.unlink(missing_ok=True)
+                resolved = path.resolve()
+            except Exception:
+                resolved = path
+            if resolved in protected:
+                continue
+            # Ne pas toucher le dossier de build/release (dist/) ni le Setup en cours
+            try:
+                if "windows-studio\\dist" in str(resolved).lower() or "windows-studio/dist" in str(resolved).lower():
+                    continue
             except Exception:
                 pass
+            if canonical.exists():
+                try:
+                    if resolved == canonical.resolve():
+                        continue
+                except Exception:
+                    pass
+            _safe_unlink(path)
+
+
+def _relaunch_canonical(canonical: Path) -> bool:
+    """Relance la copie installée et demande la sortie du processus courant."""
+    if not canonical.is_file():
+        return False
+    try:
+        if canonical.resolve() == _self_path().resolve():
+            return False
+    except Exception:
+        return False
+    try:
+        subprocess.Popen(
+            [str(canonical)],
+            cwd=str(canonical.parent),
+            close_fds=True,
+            creationflags=getattr(subprocess, "DETACHED_PROCESS", 0)
+            | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
+        )
+        return True
+    except Exception:
+        return False
 
 
 def ensure_installed() -> Path | None:
     """
     Installe / met à jour la copie canonique dans %LOCALAPPDATA%\\TICTAC-Studio
-    et retire les anciennes EXE dispersées.
+    et retire les anciennes EXE dispersées (Downloads versionnés inclus).
 
-    Scénario MAJ depuis une ancienne install :
-    - Setup Inno (même AppId) écrase {localappdata}\\TICTAC-Studio
-    - Ou lancement d’un nouvel EXE portable → copie ici si version / taille différente
+    Règle d’or : un vieux portable ne doit JAMAIS écraser une install plus récente.
+    Si l’EXE lancé est plus ancien que la copie installée → relancer la copie installée.
     """
     APP_DIR.mkdir(parents=True, exist_ok=True)
     canonical = APP_DIR / EXE_NAME
     version_file = APP_DIR / "version.txt"
     self_path = _self_path()
+    relaunch = False
 
     if _is_frozen():
-        need_copy = True
-        if canonical.is_file():
+        installed_ver = _read_installed_version(version_file)
+        try:
+            same = canonical.is_file() and canonical.resolve() == self_path.resolve()
+        except Exception:
+            same = False
+
+        if same:
             try:
-                same = canonical.resolve() == self_path.resolve()
-                current_ver = version_file.read_text(encoding="utf-8").strip() if version_file.is_file() else ""
+                version_file.write_text(APP_VERSION, encoding="utf-8")
+            except OSError:
+                pass
+        elif canonical.is_file() and installed_ver and is_newer(installed_ver, APP_VERSION):
+            # Self plus vieux que l’install → ne pas downgrader ; basculer sur la bonne copie
+            relaunch = True
+        elif canonical.is_file() and installed_ver and not is_newer(APP_VERSION, installed_ver) and installed_ver == APP_VERSION:
+            # Même version déjà installée : si on lance un double hors dossier, basculer
+            try:
                 size_diff = canonical.stat().st_size != self_path.stat().st_size
-                # Toujours propager si on lance un binaire hors dossier installé
-                # avec une version différente (ex. Setup / EXE téléchargé versionné).
-                need_copy = (not same) and (current_ver != APP_VERSION or size_diff)
-                if same:
-                    need_copy = False
-                    if current_ver != APP_VERSION:
-                        version_file.write_text(APP_VERSION, encoding="utf-8")
-            except Exception:
-                need_copy = True
-        if need_copy and self_path.resolve() != canonical.resolve():
+            except OSError:
+                size_diff = True
+            if size_diff:
+                # Remplacer uniquement si self a FileVersion = installée et taille différente
+                # (rebuild même numéro) — sinon garder canonical et relaunch
+                try:
+                    shutil.copy2(self_path, canonical)
+                    version_file.write_text(APP_VERSION, encoding="utf-8")
+                except Exception:
+                    relaunch = True
+                else:
+                    relaunch = True
+            else:
+                relaunch = True
+        else:
+            # Self plus récent, ou pas d’install : propager
             try:
                 shutil.copy2(self_path, canonical)
+                version_file.write_text(APP_VERSION, encoding="utf-8")
             except Exception:
                 pass
-        try:
-            version_file.write_text(APP_VERSION, encoding="utf-8")
-        except Exception:
-            pass
+            # Après copie depuis un portable, basculer sur le dossier installé
+            try:
+                if canonical.is_file() and canonical.resolve() != self_path.resolve():
+                    relaunch = True
+            except Exception:
+                pass
 
-    _retire_old_copies(canonical if canonical.is_file() else self_path)
+    target = canonical if canonical.is_file() else self_path
+    _retire_old_copies(target, also_self=False)
+
+    if relaunch and _relaunch_canonical(canonical):
+        # Après relance, le nouveau process nettoiera aussi self
+        time.sleep(0.4)
+        _retire_old_copies(canonical, also_self=True)
+        raise SystemExit(0)
+
     return canonical if canonical.is_file() else None
 
 
