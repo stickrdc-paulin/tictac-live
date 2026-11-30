@@ -10,10 +10,10 @@ Catalogue : [`downloads/index.json`](downloads/index.json)
 
 | App | Public | Dossier | Fichier téléchargé (versionné) |
 |-----|--------|---------|--------------------------------|
-| **TICTAC LIVE** | Reporters (Android) | `android-shell/` | `TICTAC-LIVE-1.1.0.apk` |
-| **TICTAC Studio Regie** | Admin / régisseur (Windows) | `windows-studio/` | `TICTAC-Studio-Regie-Setup-1.1.0.exe` |
+| **TICTAC LIVE** | Reporters (Android) | `android-shell/` | `TICTAC-LIVE-1.2.0.apk` |
+| **TICTAC Studio Regie** | Admin / régisseur (Windows) | `windows-studio/` | `TICTAC-Studio-Regie-1.2.0.exe` |
 
-Versions sources : `android-shell/VERSION` et `windows-studio/VERSION` (actuellement **1.1.0**).
+Versions sources : `android-shell/VERSION` et `windows-studio/VERSION` (actuellement **1.2.0**).
 
 ## Usage reporters
 
@@ -64,15 +64,15 @@ Signature : variables `TICTAC_CODE_SIGN_*` (voir `windows-studio/.env.example`).
 
 ## Releases
 
-Publier les binaires dans GitHub Releases (`latest`) **avec le numéro de version dans le nom** :
+Publier les binaires dans GitHub Releases (`latest`) **avec le numéro de version dans le nom** + alias stables :
 
-- `TICTAC-LIVE-1.1.0.apk`
-- `TICTAC-Studio-Regie-Setup-1.1.0.exe` (installateur recommandé)
-- `TICTAC-Studio-Regie.exe` (portable, optionnel)
+- `TICTAC-LIVE-1.2.0.apk` + alias `TICTAC-LIVE.apk`
+- `TICTAC-Studio-Regie-1.2.0.exe` + alias `TICTAC-Studio-Regie.exe` (portable ; Setup Inno optionnel)
+- URLs stables : `releases/latest/download/…`
 
-Mettre aussi à jour `downloads/index.json` et le miroir `wp-content/uploads/tictac-live/` (y compris `index.json` pour les checks MAJ).
+Mettre à jour `downloads/index.json` (déjà en `releases/latest`). Pas d’upload exe/apk sur Verpex — GitHub Releases est la source.
 
-Les boutons WordPress (`stick-tth-live-apps.php`) pointent vers ces URLs versionnées.
+Les boutons WordPress (`stick-tth-live-apps.php`) lisent l’API GitHub Releases / ces URLs.
 
 ## Streaming public
 
