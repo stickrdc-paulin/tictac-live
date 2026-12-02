@@ -39,7 +39,7 @@ def _load_app_version() -> str:
                     return text.splitlines()[0].strip()
         except OSError:
             continue
-    return "1.2.2"
+    return "1.2.3"
 
 
 APP_VERSION = _load_app_version()

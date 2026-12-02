@@ -1,12 +1,12 @@
 # UTF-8
 #
 # Métadonnées Windows (Properties → Détails) pour Tictac-Studio-Radio.exe.
-# Généré depuis windows-studio/VERSION (1.2.2) — ne pas éditer à la main ;
+# Généré depuis windows-studio/VERSION (1.2.3) — ne pas éditer à la main ;
 # relancer Sync-VersionInfo.ps1 ou Build-Release.ps1.
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 2, 2, 0),
-    prodvers=(1, 2, 2, 0),
+    filevers=(1, 2, 3, 0),
+    prodvers=(1, 2, 3, 0),
     mask=0x3F,
     flags=0x0,
     OS=0x40004,
@@ -22,12 +22,12 @@ VSVersionInfo(
           [
             StringStruct('CompanyName', 'STICK RDC SARLU'),
             StringStruct('FileDescription', 'Tictac Studio Radio — radio / régie audio TIC-TAC Hebdo'),
-            StringStruct('FileVersion', '1.2.2'),
+            StringStruct('FileVersion', '1.2.3'),
             StringStruct('InternalName', 'Tictac-Studio-Radio'),
             StringStruct('LegalCopyright', 'Copyright (C) STICK RDC SARLU'),
             StringStruct('OriginalFilename', 'Tictac-Studio-Radio.exe'),
             StringStruct('ProductName', 'Tictac Studio Radio'),
-            StringStruct('ProductVersion', '1.2.2'),
+            StringStruct('ProductVersion', '1.2.3'),
           ]
         )
       ]
