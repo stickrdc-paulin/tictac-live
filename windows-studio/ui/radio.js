@@ -17,8 +17,87 @@
   let schedule = null;
   let statusTimer = 0;
   let passwordDirty = false;
+  /** @type {HTMLAudioElement | null} */
+  let localAudio = null;
+  let localMediaId = null;
+  let localAdvanceBusy = false;
+  /** Dernier media_id pour lequel on a déjà demandé un skip (anti double-avance). */
+  let localAdvanceForId = null;
 
   function $(id) { return document.getElementById(id); }
+
+  function notifyLocalAdvance() {
+    const id = localMediaId;
+    if (!id || localAdvanceBusy || localAdvanceForId === id) return;
+    localAdvanceBusy = true;
+    localAdvanceForId = id;
+    // Empêche syncLocalMonitor de relancer le même fichier en échec.
+    localMediaId = null;
+    if (localAudio) {
+      try { localAudio.pause(); } catch (_) {}
+      localAudio.removeAttribute('src');
+      try { localAudio.load(); } catch (_) {}
+    }
+    api('POST', '/radio/skip', {})
+      .then(pollStatus)
+      .catch(() => {})
+      .finally(() => { localAdvanceBusy = false; });
+  }
+
+  function playLocalMonitor(audio) {
+    const p = audio.play();
+    if (!p || typeof p.then !== 'function') return;
+    p.catch((err) => {
+      const name = (err && err.name) || '';
+      // Autoplay bloqué : ne pas avancer — l’utilisateur peut recliquer Lecture.
+      if (name === 'NotAllowedError') return;
+      notifyLocalAdvance();
+    });
+  }
+
+  function ensureLocalAudio() {
+    if (localAudio) return localAudio;
+    localAudio = new Audio();
+    localAudio.preload = 'auto';
+    localAudio.addEventListener('ended', () => {
+      notifyLocalAdvance();
+    });
+    // Fichier manquant / codec non supporté : pas d’« ended » → avancer.
+    localAudio.addEventListener('error', () => {
+      notifyLocalAdvance();
+    });
+    return localAudio;
+  }
+
+  function syncLocalMonitor(st) {
+    const audio = ensureLocalAudio();
+    if (!st || !st.playing || st.streaming || st.paused) {
+      if (localAudio && !localAudio.paused) {
+        try { localAudio.pause(); } catch (_) {}
+      }
+      if (!st || !st.playing) {
+        if (localAudio) {
+          localAudio.removeAttribute('src');
+          try { localAudio.load(); } catch (_) {}
+        }
+        localMediaId = null;
+        localAdvanceForId = null;
+      }
+      return;
+    }
+    const cur = st.current;
+    if (!cur || !cur.id) return;
+    if (localAdvanceForId === cur.id) return;
+    if (localMediaId === cur.id && localAudio && !localAudio.paused) return;
+    if (localMediaId === cur.id && localAudio && localAudio.paused) {
+      playLocalMonitor(localAudio);
+      return;
+    }
+    localMediaId = cur.id;
+    localAdvanceForId = null;
+    audio.src = '/media/file/' + encodeURIComponent(cur.id);
+    playLocalMonitor(audio);
+  }
 
   function showMsg(el, msg) {
     if (!el) return;
@@ -88,6 +167,7 @@
         ? ('Statut : diffusion active' + (cur ? ' — ' + cur.title : ''))
         : (st.playing ? 'Statut : lecture locale' : 'Statut : arrêté');
     }
+    syncLocalMonitor(st);
   }
 
   async function pollStatus() {

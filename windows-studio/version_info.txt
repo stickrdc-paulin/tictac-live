@@ -1,12 +1,12 @@
 # UTF-8
 #
 # Métadonnées Windows (Properties → Détails) pour TICTAC-Studio-Regie.exe.
-# Généré depuis windows-studio/VERSION (1.2.1) — ne pas éditer à la main ;
+# Généré depuis windows-studio/VERSION (1.2.2) — ne pas éditer à la main ;
 # relancer Sync-VersionInfo.ps1 ou Build-Release.ps1.
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 2, 1, 0),
-    prodvers=(1, 2, 1, 0),
+    filevers=(1, 2, 2, 0),
+    prodvers=(1, 2, 2, 0),
     mask=0x3F,
     flags=0x0,
     OS=0x40004,
@@ -22,12 +22,12 @@ VSVersionInfo(
           [
             StringStruct('CompanyName', 'STICK RDC SARLU'),
             StringStruct('FileDescription', 'TICTAC Studio Regie — régie audio TIC-TAC Hebdo'),
-            StringStruct('FileVersion', '1.2.1'),
+            StringStruct('FileVersion', '1.2.2'),
             StringStruct('InternalName', 'TICTAC-Studio-Regie'),
             StringStruct('LegalCopyright', 'Copyright (C) STICK RDC SARLU'),
             StringStruct('OriginalFilename', 'TICTAC-Studio-Regie.exe'),
             StringStruct('ProductName', 'TICTAC Studio Regie'),
-            StringStruct('ProductVersion', '1.2.1'),
+            StringStruct('ProductVersion', '1.2.2'),
           ]
         )
       ]

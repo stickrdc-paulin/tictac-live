@@ -2,8 +2,8 @@
 """
 TICTAC Studio Regie — application Windows dédiée à la régie audio.
 
-- Écran login uniquement (pas le site web)
-- S’ouvre hors ligne sur le PC (UI locale) ; internet seulement pour login / sync
+- UI locale (pas le site web) : radio locale (playlists / jingles) sans login
+- Internet seulement pour login / sync / présence reporteurs et diffusion Icecast
 - Réutilise une session régie en cache ou une session WordPress admin navigateur
 - Liste des reporteurs mise en cache à la connexion ou à la sync
 - Statut « en ligne » seulement si le PC a internet ou LAN (+ app téléphone)
