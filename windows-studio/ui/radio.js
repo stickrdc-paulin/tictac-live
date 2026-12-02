@@ -20,15 +20,51 @@
   /** @type {HTMLAudioElement | null} */
   let localAudio = null;
   let localMediaId = null;
+  let localAdvanceBusy = false;
+  /** Dernier media_id pour lequel on a déjà demandé un skip (anti double-avance). */
+  let localAdvanceForId = null;
 
   function $(id) { return document.getElementById(id); }
+
+  function notifyLocalAdvance() {
+    const id = localMediaId;
+    if (!id || localAdvanceBusy || localAdvanceForId === id) return;
+    localAdvanceBusy = true;
+    localAdvanceForId = id;
+    // Empêche syncLocalMonitor de relancer le même fichier en échec.
+    localMediaId = null;
+    if (localAudio) {
+      try { localAudio.pause(); } catch (_) {}
+      localAudio.removeAttribute('src');
+      try { localAudio.load(); } catch (_) {}
+    }
+    api('POST', '/radio/skip', {})
+      .then(pollStatus)
+      .catch(() => {})
+      .finally(() => { localAdvanceBusy = false; });
+  }
+
+  function playLocalMonitor(audio) {
+    const p = audio.play();
+    if (!p || typeof p.then !== 'function') return;
+    p.catch((err) => {
+      const name = (err && err.name) || '';
+      // Autoplay bloqué : ne pas avancer — l’utilisateur peut recliquer Lecture.
+      if (name === 'NotAllowedError') return;
+      notifyLocalAdvance();
+    });
+  }
 
   function ensureLocalAudio() {
     if (localAudio) return localAudio;
     localAudio = new Audio();
     localAudio.preload = 'auto';
     localAudio.addEventListener('ended', () => {
-      api('POST', '/radio/skip', {}).then(pollStatus).catch(() => {});
+      notifyLocalAdvance();
+    });
+    // Fichier manquant / codec non supporté : pas d’« ended » → avancer.
+    localAudio.addEventListener('error', () => {
+      notifyLocalAdvance();
     });
     return localAudio;
   }
@@ -45,19 +81,22 @@
           try { localAudio.load(); } catch (_) {}
         }
         localMediaId = null;
+        localAdvanceForId = null;
       }
       return;
     }
     const cur = st.current;
     if (!cur || !cur.id) return;
+    if (localAdvanceForId === cur.id) return;
     if (localMediaId === cur.id && localAudio && !localAudio.paused) return;
     if (localMediaId === cur.id && localAudio && localAudio.paused) {
-      localAudio.play().catch(() => {});
+      playLocalMonitor(localAudio);
       return;
     }
     localMediaId = cur.id;
+    localAdvanceForId = null;
     audio.src = '/media/file/' + encodeURIComponent(cur.id);
-    audio.play().catch(() => {});
+    playLocalMonitor(audio);
   }
 
   function showMsg(el, msg) {

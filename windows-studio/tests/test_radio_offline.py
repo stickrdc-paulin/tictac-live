@@ -110,6 +110,81 @@ class RadioOfflineTests(unittest.TestCase):
         ENGINE.stop()
         self.assertFalse(ENGINE.status().get("playing"))
 
+    def _wait_current_id(self, engine, timeout: float = 3.0) -> str | None:
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            cur = (engine.status().get("current") or {}).get("id")
+            if cur:
+                return cur
+            time.sleep(0.05)
+        return None
+
+    def test_skip_advances_after_local_failure_signal(self) -> None:
+        """Contrat UI : error / play() rejeté → POST /radio/skip → piste suivante."""
+        from radio_engine import ENGINE
+        from radio_store import get_active_playlist, import_media_file, update_playlist
+
+        a = import_media_file(str(self.tone), kind="song", title="A")
+        b_path = self.tmp / "tone-b.wav"
+        _write_tone(b_path)
+        b = import_media_file(str(b_path), kind="song", title="B")
+        pl = get_active_playlist()
+        update_playlist(
+            pl["id"],
+            {
+                "items": [
+                    {"media_id": a["id"], "order": 0},
+                    {"media_id": b["id"], "order": 1},
+                ],
+                "loop": False,
+                "play_mode": "sequential",
+            },
+        )
+
+        st = ENGINE.play(stream=False)
+        self.assertTrue(st.get("playing"), st)
+        first = self._wait_current_id(ENGINE)
+        self.assertEqual(first, a["id"], ENGINE.status())
+
+        # Simule notifyLocalAdvance() après error HTML5 / play() rejeté
+        ENGINE.skip()
+        second = None
+        deadline = time.time() + 3.0
+        while time.time() < deadline:
+            cur = (ENGINE.status().get("current") or {}).get("id")
+            if cur and cur != a["id"]:
+                second = cur
+                break
+            time.sleep(0.05)
+        self.assertEqual(second, b["id"], ENGINE.status())
+        ENGINE.stop()
+
+    def test_media_file_missing_returns_404(self) -> None:
+        """Si /media/file échoue, l’UI doit skip — on vérifie le 404 côté serveur."""
+        import local_server
+        import radio_store
+        from radio_store import import_media_file
+
+        item = import_media_file(str(self.tone), kind="song", title="Ghost")
+        # Supprimer le fichier disque tout en gardant l’entrée bibliothèque
+        path = radio_store.resolve_media_path(item)
+        self.assertIsNotNone(path)
+        assert path is not None
+        path.unlink()
+
+        httpd, port = local_server.start_server(0)
+        try:
+            conn = HTTPConnection("127.0.0.1", port, timeout=5)
+            conn.request("GET", f"/media/file/{item['id']}")
+            resp = conn.getresponse()
+            body = resp.read().decode("utf-8", errors="replace").lower()
+            self.assertEqual(resp.status, 404)
+            self.assertTrue("manqu" in body or "introuv" in body, body)
+            conn.close()
+        finally:
+            httpd.shutdown()
+            threading.Thread(target=httpd.server_close, daemon=True).start()
+
     def test_play_does_not_require_ffmpeg_locally(self) -> None:
         from radio_engine import ENGINE
         from radio_store import get_active_playlist, import_media_file, update_playlist
