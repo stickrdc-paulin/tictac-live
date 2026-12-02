@@ -208,8 +208,9 @@
       nowPlaying.classList.toggle('is-live', !!(st.streaming || (st.playing && !st.paused)));
     }
     if ($('npStateLabel')) {
-      if (st.streaming) $('npStateLabel').textContent = 'Diffusion live';
-      else if (st.paused) $('npStateLabel').textContent = 'En pause';
+      // paused avant streaming : ne pas afficher « Diffusion live » si la sortie est coupée
+      if (st.paused) $('npStateLabel').textContent = 'En pause';
+      else if (st.streaming) $('npStateLabel').textContent = 'Diffusion live';
       else if (st.playing) $('npStateLabel').textContent = 'Lecture locale';
       else $('npStateLabel').textContent = 'À l’antenne';
     }
@@ -217,12 +218,12 @@
       $('npMode').textContent = st.play_mode ? ('Mode ' + st.play_mode) : '—';
     }
     if (airNow) {
-      if (st.streaming) {
-        airNow.textContent = 'ON AIR · ' + (cur ? cur.title : '…');
-        airNow.className = 'status-chip is-air';
-      } else if (st.paused) {
+      if (st.paused) {
         airNow.textContent = 'Pause · ' + (cur ? cur.title : '…');
         airNow.className = 'status-chip is-cache';
+      } else if (st.streaming) {
+        airNow.textContent = 'ON AIR · ' + (cur ? cur.title : '…');
+        airNow.className = 'status-chip is-air';
       } else if (st.playing) {
         airNow.textContent = 'Local · ' + (cur ? cur.title : '…');
         airNow.className = 'status-chip is-live';
@@ -232,18 +233,33 @@
       }
     }
     const bits = [];
-    if (st.streaming) bits.push('Icecast/Shoutcast ON');
+    if (st.streaming && !st.paused) bits.push('Icecast/Shoutcast ON');
     if (st.ffmpeg_found === false) bits.push('ffmpeg manquant');
     if (st.error) bits.push(st.error);
     if ($('npMeta')) $('npMeta').textContent = bits.join(' · ');
     if ($('stStatus')) {
-      $('stStatus').className = 'stream-status' + (st.streaming ? ' is-on' : '');
-      $('stStatus').textContent = st.streaming
-        ? ('Diffusion active' + (cur ? ' — ' + cur.title : ''))
-        : (st.playing ? (st.paused ? 'Pause (locale)' : 'Lecture locale') : 'Arrêté');
+      const liveOn = !!(st.streaming && !st.paused);
+      $('stStatus').className = 'stream-status' + (liveOn ? ' is-on' : '');
+      if (st.paused) {
+        $('stStatus').textContent = st.streaming
+          ? ('En pause (diffusion coupée)' + (cur ? ' — ' + cur.title : ''))
+          : ('Pause (locale)' + (cur ? ' — ' + cur.title : ''));
+      } else if (st.streaming) {
+        $('stStatus').textContent = 'Diffusion active' + (cur ? ' — ' + cur.title : '');
+      } else if (st.playing) {
+        $('stStatus').textContent = 'Lecture locale';
+      } else {
+        $('stStatus').textContent = 'Arrêté';
+      }
     }
     if ($('btnRadioPlay')) {
       $('btnRadioPlay').textContent = st.paused ? 'Reprendre' : 'Lecture';
+    }
+    if ($('btnRadioPause')) {
+      $('btnRadioPause').disabled = !!st.streaming;
+      $('btnRadioPause').title = st.streaming
+        ? 'Indisponible pendant la diffusion live — utilisez Arrêter'
+        : 'Pause';
     }
     paintProgress(st);
     syncLocalMonitor(st);
@@ -716,8 +732,13 @@
     renderNow(st);
   });
   $('btnRadioPause') && $('btnRadioPause').addEventListener('click', async () => {
-    const st = await api('POST', '/radio/pause', {});
-    renderNow(st);
+    try {
+      const st = await api('POST', '/radio/pause', {});
+      if (st.error) showMsg($('plErr') || $('stErr') || $('npMeta'), st.error);
+      renderNow(st);
+    } catch (e) {
+      showMsg($('plErr') || $('stErr'), e.message || 'Pause impossible');
+    }
   });
   $('btnRadioSkip') && $('btnRadioSkip').addEventListener('click', async () => {
     const st = await api('POST', '/radio/skip', {});

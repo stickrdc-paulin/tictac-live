@@ -516,6 +516,13 @@ class RadioEngine:
         with self._lock:
             if self._playing and self._paused:
                 self._paused = False
+                # Reprise live : relancer l’encodeur (ffmpeg avait pu être coupé).
+                if self._streaming or stream:
+                    cur_id = (self._current or {}).get("id")
+                    if cur_id:
+                        self._play_now_id = str(cur_id)
+                    self._skip_event.set()
+                    self._stop_proc()
                 return self.status()
             if self._playing:
                 # Worker encore vivant → déjà en lecture ; sinon flag orphelin → reprendre.
@@ -550,10 +557,18 @@ class RadioEngine:
 
     def pause(self) -> dict[str, Any]:
         with self._lock:
-            if self._playing:
-                self._paused = True
-                # Arrêter le morceau en cours (reprise = skip vers même logique simplifiée)
-                self._stop_proc()
+            if not self._playing:
+                return self.status()
+            # Pause pendant Icecast/Shoutcast tuerait ffmpeg sans reprise fiable :
+            # on refuse ; le régisseur utilise Arrêter / Stop diffusion.
+            if self._streaming:
+                return {
+                    **self.status(),
+                    "ok": False,
+                    "error": "Pause indisponible pendant la diffusion live — utilisez Arrêter.",
+                }
+            self._paused = True
+            # Local : le worker boucle sur _paused (pas de proc ffmpeg à tuer).
             return self.status()
 
     def resume(self) -> dict[str, Any]:
