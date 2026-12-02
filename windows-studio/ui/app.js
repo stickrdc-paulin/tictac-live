@@ -42,6 +42,7 @@
   let onlineStatusAvailable = false;
   let fromCache = false;
   let offlineSession = false;
+  let radioOnlyMode = false;
 
   function showErr(msg) {
     err.hidden = !msg;
@@ -91,14 +92,23 @@
 
   function showStudio(auth, opts) {
     offlineSession = !!(opts && opts.offline);
+    radioOnlyMode = !!(opts && opts.radioOnly) || !(auth && auth.studio);
     viewLogin.hidden = true;
     viewStudio.hidden = false;
-    authLine.textContent = auth && auth.displayName
-      ? ('Connecté : ' + auth.displayName + (offlineSession ? ' (hors ligne)' : ''))
-      : (offlineSession ? 'Session régie (cache hors ligne)' : 'Session régie active');
-    bootStudio();
+    if (radioOnlyMode) {
+      authLine.textContent = 'Mode radio locale — login non requis (reporteurs : connexion nécessaire)';
+    } else if (auth && auth.displayName) {
+      authLine.textContent = 'Connecté : ' + auth.displayName + (offlineSession ? ' (hors ligne)' : '');
+    } else {
+      authLine.textContent = offlineSession ? 'Session régie (cache hors ligne)' : 'Session régie active';
+    }
+    if (btnSync) btnSync.hidden = !!radioOnlyMode;
+    bootStudio({ radioOnly: radioOnlyMode });
     if (window.TTRadio && typeof window.TTRadio.boot === 'function') {
       window.TTRadio.boot();
+    }
+    if (radioOnlyMode && window.TTRadio && typeof window.TTRadio.switchTab === 'function') {
+      window.TTRadio.switchTab('playlist');
     }
   }
 
@@ -160,7 +170,7 @@
       });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'Connexion refusée');
-      showStudio(data.auth || {}, { offline: false });
+      showStudio(data.auth || {}, { offline: false, radioOnly: false });
     } catch (e) {
       showLoginErr(e.message || 'Erreur de connexion');
     } finally {
@@ -168,9 +178,18 @@
     }
   });
 
+  const btnRadioOnly = document.getElementById('btnRadioOnly');
+  if (btnRadioOnly) {
+    btnRadioOnly.addEventListener('click', () => {
+      showStudio({}, { offline: true, radioOnly: true });
+    });
+  }
+
   btnLogout.addEventListener('click', async () => {
     await stopAll().catch(() => {});
-    await fetch('/auth/logout', { method: 'POST', body: '{}' });
+    if (!radioOnlyMode) {
+      await fetch('/auth/logout', { method: 'POST', body: '{}' });
+    }
     location.reload();
   });
 
@@ -618,26 +637,44 @@
     syncAuto(lastRows).catch((e) => showErr(e.message));
   }
 
-  async function bootStudio() {
+  async function bootStudio(opts) {
+    const radioOnly = !!(opts && opts.radioOnly);
+    showErr('');
+    studioOpenedAt = Date.now();
+    clearInterval(clockTimer);
+    clockTimer = setInterval(() => { tickStudioClock(); renderList(lastRows); }, 1000);
+
+    if (radioOnly) {
+      if (emptyHint) {
+        emptyHint.textContent = 'Connectez-vous (compte régie) pour la liste et l’écoute des reporteurs. Playlist, jingles et lecture locale restent disponibles sans login.';
+      }
+      setListen('Radio locale', '');
+      await fetchNetworkStatus();
+      setNetPill();
+      setCacheLine('Mode radio locale — sans session reporteurs');
+      clearInterval(netTimer);
+      netTimer = setInterval(async () => {
+        await fetchNetworkStatus();
+        setNetPill();
+      }, 5000);
+      return;
+    }
+
     if (!window.TtDirect) {
       showErr('Module audio indisponible');
       return;
     }
     keepAlive = TtDirect.createKeepAlive();
-    showErr('');
     try {
       await fetchNetworkStatus();
       cfg = await TtDirect.api('config');
       if (!cfg.auth || !cfg.auth.studio) {
-        showErr('Session régie invalide. Déconnectez-vous puis reconnectez-vous.');
+        showErr('Session régie invalide. Déconnectez-vous puis reconnectez-vous — ou utilisez « radio locale » sans login.');
         return;
       }
       maxMix = cfg.maxMix || cfg.max_mix || 3;
       window.TT_STUDIO.maxMix = maxMix;
-      studioOpenedAt = Date.now();
       updateStatus();
-      clearInterval(clockTimer);
-      clockTimer = setInterval(() => { tickStudioClock(); renderList(lastRows); }, 1000);
       await keepAlive.start({ screenOn: true });
       autoModeEl.value = String(autoMode);
       autoModeEl.onchange = () => applyAutoMode(autoModeEl.value);

@@ -390,8 +390,19 @@ class RadioEngine:
         return cmd
 
     def _play_file(self, item: dict[str, Any], *, stream: bool) -> int:
+        # Lecture locale : pas de ffmpeg ni de réseau. L’UI WebView lit
+        # /media/file/{id} et signale la fin via /radio/skip (ended) ou stop.
+        # Icecast/Shoutcast reste le seul chemin qui exige ffmpeg + internet.
+        if not stream:
+            while not self._stop_event.is_set() and not self._skip_event.is_set():
+                if self._paused:
+                    time.sleep(0.2)
+                    continue
+                time.sleep(0.15)
+            return 0
+
         abs_path = item.get("abs_path") or ""
-        cmd = self._build_ffmpeg_cmd(abs_path, stream=stream)
+        cmd = self._build_ffmpeg_cmd(abs_path, stream=True)
         if not cmd:
             return 1
         try:
@@ -421,7 +432,7 @@ class RadioEngine:
                 except Exception:
                     pass
                 self._proc = None
-                if ret != 0 and stream:
+                if ret != 0:
                     self._error = (err or f"ffmpeg a quitté avec le code {ret}").strip()
                 return ret
             time.sleep(0.25)
@@ -499,7 +510,10 @@ class RadioEngine:
                 self._paused = False
                 return self.status()
             if self._playing:
-                return self.status()
+                # Worker encore vivant → déjà en lecture ; sinon flag orphelin → reprendre.
+                if self._worker and self._worker.is_alive():
+                    return self.status()
+                self._playing = False
             if stream:
                 cfg = load_stream_config()
                 check = test_stream_endpoint(cfg)
@@ -508,6 +522,11 @@ class RadioEngine:
                     return {**self.status(), "ok": False, "error": self._error}
                 if not find_ffmpeg(str(cfg.get("ffmpeg_path") or "")):
                     self._error = "ffmpeg introuvable"
+                    return {**self.status(), "ok": False, "error": self._error}
+            else:
+                # Local : vérifier qu’il y a quelque chose à jouer (pas de check réseau/ffmpeg).
+                if not self._playlist_song_ids() and not self._fire_jingle_id:
+                    self._error = "Playlist vide ou fichiers manquants."
                     return {**self.status(), "ok": False, "error": self._error}
             self._stop_event.clear()
             self._skip_event.clear()

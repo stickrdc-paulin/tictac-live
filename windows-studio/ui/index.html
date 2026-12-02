@@ -20,16 +20,21 @@
     </header>
     <section class="card" id="sessionBox">
       <p class="status" id="sessionStatus">Analyse des sessions locales…</p>
-      <p class="hint" id="sessionHint">L’app s’ouvre hors ligne si une session régie est déjà en cache. Internet est requis seulement pour le login et la sync des reporteurs.</p>
+      <p class="hint" id="sessionHint">Playlists, jingles et lecture locale marchent sans login ni internet. Seule la connexion aux reporteurs (login / sync / présence) exige le réseau.</p>
+    </section>
+    <section class="card form" id="radioOnlyBox">
+      <h2>Radio locale</h2>
+      <p class="hint">Préparer playlists / jingles et jouer hors ligne — sans compte WordPress.</p>
+      <button type="button" class="btn primary" id="btnRadioOnly">Continuer — radio locale</button>
     </section>
     <form class="card form" id="loginForm">
-      <h2>Connexion régie</h2>
-      <p class="hint">Compte administrateur tictachebdo.cd — nécessite internet</p>
+      <h2>Connexion reporteurs</h2>
+      <p class="hint">Compte administrateur tictachebdo.cd — internet requis (reporteurs uniquement)</p>
       <label for="username">Identifiant ou e-mail</label>
       <input id="username" name="username" autocomplete="username" required>
       <label for="password">Mot de passe</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required>
-      <button type="submit" class="btn primary" id="btnLogin">Ouvrir la régie</button>
+      <button type="submit" class="btn primary" id="btnLogin">Ouvrir les reporteurs</button>
       <p class="err" id="loginErr" hidden></p>
     </form>
   </div>

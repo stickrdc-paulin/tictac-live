@@ -17,8 +17,48 @@
   let schedule = null;
   let statusTimer = 0;
   let passwordDirty = false;
+  /** @type {HTMLAudioElement | null} */
+  let localAudio = null;
+  let localMediaId = null;
 
   function $(id) { return document.getElementById(id); }
+
+  function ensureLocalAudio() {
+    if (localAudio) return localAudio;
+    localAudio = new Audio();
+    localAudio.preload = 'auto';
+    localAudio.addEventListener('ended', () => {
+      api('POST', '/radio/skip', {}).then(pollStatus).catch(() => {});
+    });
+    return localAudio;
+  }
+
+  function syncLocalMonitor(st) {
+    const audio = ensureLocalAudio();
+    if (!st || !st.playing || st.streaming || st.paused) {
+      if (localAudio && !localAudio.paused) {
+        try { localAudio.pause(); } catch (_) {}
+      }
+      if (!st || !st.playing) {
+        if (localAudio) {
+          localAudio.removeAttribute('src');
+          try { localAudio.load(); } catch (_) {}
+        }
+        localMediaId = null;
+      }
+      return;
+    }
+    const cur = st.current;
+    if (!cur || !cur.id) return;
+    if (localMediaId === cur.id && localAudio && !localAudio.paused) return;
+    if (localMediaId === cur.id && localAudio && localAudio.paused) {
+      localAudio.play().catch(() => {});
+      return;
+    }
+    localMediaId = cur.id;
+    audio.src = '/media/file/' + encodeURIComponent(cur.id);
+    audio.play().catch(() => {});
+  }
 
   function showMsg(el, msg) {
     if (!el) return;
@@ -88,6 +128,7 @@
         ? ('Statut : diffusion active' + (cur ? ' — ' + cur.title : ''))
         : (st.playing ? 'Statut : lecture locale' : 'Statut : arrêté');
     }
+    syncLocalMonitor(st);
   }
 
   async function pollStatus() {
