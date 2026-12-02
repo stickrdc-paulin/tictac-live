@@ -24,6 +24,7 @@ a = Analysis(
         "local_server",
         "radio_store",
         "radio_engine",
+        "studio_bridge",
         "browser_cookie3",
         "requests",
         "webview",

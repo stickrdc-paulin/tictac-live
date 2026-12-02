@@ -434,23 +434,275 @@
     }[c]));
   }
 
+  function hasNativePicker() {
+    return !!(window.pywebview && window.pywebview.api
+      && typeof window.pywebview.api.pick_audio_files === 'function');
+  }
+
+  function setImportStatus(msg, which) {
+    const el = $(which === 'jingle' ? 'jgImportStatus' : 'plImportStatus');
+    if (!el) return;
+    el.hidden = !msg;
+    el.textContent = msg || '';
+  }
+
+  function summarizeImport(result, okLabel) {
+    const imported = (result && result.imported) || [];
+    const errors = (result && result.errors) || [];
+    let msg = imported.length ? (imported.length + ' ' + okLabel) : 'Aucun fichier importé';
+    if (errors.length) {
+      const skipped = errors.filter((e) => /40\s*Mo|trop volumineux/i.test(String(e.error || '')));
+      const other = errors.length - skipped.length;
+      if (skipped.length) msg += ' · ' + skipped.length + ' ignoré(s) (>40 Mo)';
+      if (other > 0) msg += ' · ' + other + ' erreur(s)';
+      if (skipped.length && skipped[0].path) {
+        msg += ' — ex. ' + skipped[0].path;
+      } else if (errors[0] && errors[0].error) {
+        msg += ' — ' + errors[0].error;
+      }
+    }
+    return { imported, errors, msg };
+  }
+
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const s = String(reader.result || '');
+        const i = s.indexOf(',');
+        resolve(i >= 0 ? s.slice(i + 1) : s);
+      };
+      reader.onerror = () => reject(reader.error || new Error('Lecture fichier impossible'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function appendImportedToPlaylist(imported) {
+    if (!imported || !imported.length) return;
+    playlistState = playlistState || { id: 'pl_default', items: [] };
+    const add = imported.map((it) => ({ media_id: it.id, order: 0 }));
+    playlistState.items = (playlistState.items || []).concat(add);
+    await api('POST', '/playlists/update', {
+      id: playlistState.id,
+      items: playlistState.items,
+      play_mode: $('playMode').value,
+      loop: $('plLoop').checked,
+    });
+  }
+
+  async function importDiskPaths(paths, kind) {
+    const cleaned = (paths || []).map((p) => String(p || '').trim()).filter(Boolean);
+    if (!cleaned.length) return { count: 0, imported: [], errors: [] };
+    if (cleaned.length === 1 && kind) {
+      // single still goes through batch for uniform handling
+    }
+    return api('POST', '/media/import-batch', { paths: cleaned, kind });
+  }
+
+  async function importBrowserFiles(fileList, kind) {
+    const files = Array.from(fileList || []).filter((f) => f && f.name);
+    if (!files.length) return { count: 0, imported: [], errors: [] };
+    // Chemins absolus parfois exposés (WebView2) — préférer l’API disque
+    const absPaths = files
+      .map((f) => (typeof f.path === 'string' ? f.path : ''))
+      .filter((p) => p && (p.includes('\\') || p.startsWith('/')));
+    if (absPaths.length === files.length && absPaths.length > 0) {
+      return importDiskPaths(absPaths, kind);
+    }
+    setImportStatus('Envoi de ' + files.length + ' fichier(s)…', kind === 'jingle' ? 'jingle' : 'song');
+    const payload = [];
+    const skipped = [];
+    for (const f of files) {
+      // Limite pratique : ~40 Mo / fichier côté JSON
+      if (f.size > 40 * 1024 * 1024) {
+        skipped.push({
+          path: f.name,
+          error: 'Fichier trop volumineux (>40 Mo) pour l’import navigateur — utilisez Ajouter… (dialogue Windows) ou un chemin disque',
+        });
+        continue;
+      }
+      const data_base64 = await fileToBase64(f);
+      payload.push({ filename: f.name, data_base64 });
+    }
+    if (!payload.length) {
+      return { ok: true, imported: [], errors: skipped, count: 0 };
+    }
+    const result = await api('POST', '/media/upload', { kind, files: payload });
+    result.errors = (result.errors || []).concat(skipped);
+    return result;
+  }
+
+  async function finishSongImport(result) {
+    const { imported, errors, msg } = summarizeImport(result, 'titre(s) ajouté(s) à la file');
+    await appendImportedToPlaylist(imported);
+    await refreshPlaylist();
+    setImportStatus(msg, 'song');
+    if (!imported.length && errors.length) {
+      showMsg($('plErr'), errors[0].error || 'Import impossible');
+    } else {
+      showMsg($('plErr'), '');
+    }
+  }
+
+  async function finishJingleImport(result) {
+    const { imported, errors, msg } = summarizeImport(result, 'jingle(s) ajouté(s) à la cartouche');
+    schedule = schedule || {};
+    const bt = schedule.between_tracks || { jingle_ids: [] };
+    bt.jingle_ids = (bt.jingle_ids || []).concat(imported.map((it) => it.id));
+    schedule.between_tracks = bt;
+    // Pads cartouche : les nouveaux jingles sont aussi en favoris
+    const favs = new Set(schedule.favorites || []);
+    imported.forEach((it) => favs.add(it.id));
+    schedule.favorites = [...favs];
+    await api('POST', '/jingles/schedule', { schedule });
+    await refreshJingles();
+    setImportStatus(msg, 'jingle');
+    const errEl = $('jgImportErr') || $('jgErr');
+    if (!imported.length && errors.length) {
+      showMsg(errEl, errors[0].error || 'Import impossible');
+    } else {
+      showMsg(errEl, '');
+      showMsg($('jgErr'), '');
+    }
+  }
+
+  async function pickAndImportSongs(mode) {
+    // mode: 'one' | 'many' | 'folder'
+    showMsg($('plErr'), '');
+    setImportStatus('');
+    try {
+      if (hasNativePicker()) {
+        if (mode === 'folder') {
+          const picked = await window.pywebview.api.pick_audio_folder();
+          if (!picked || !picked.ok) throw new Error((picked && picked.error) || 'Sélection annulée');
+          const folder = picked.folder || (picked.paths && picked.paths[0]) || '';
+          if (!folder) return;
+          setImportStatus('Import du dossier…');
+          const result = await api('POST', '/media/import-folder', { folder, kind: 'song', recursive: true });
+          await finishSongImport(result);
+          return;
+        }
+        const picked = await window.pywebview.api.pick_audio_files(mode === 'many');
+        if (!picked || !picked.ok) throw new Error((picked && picked.error) || 'Sélection annulée');
+        if (!(picked.paths || []).length) return;
+        setImportStatus('Import…');
+        const result = await importDiskPaths(picked.paths, 'song');
+        await finishSongImport(result);
+        return;
+      }
+      // Fallback navigateur
+      const input = $(mode === 'folder' ? 'fileSongFolder' : (mode === 'many' ? 'fileSongMany' : 'fileSongOne'));
+      if (!input) throw new Error('Sélecteur fichier indisponible');
+      input.value = '';
+      input.onchange = async () => {
+        try {
+          if (!input.files || !input.files.length) return;
+          setImportStatus('Import…');
+          const result = await importBrowserFiles(input.files, 'song');
+          await finishSongImport(result);
+        } catch (e) {
+          showMsg($('plErr'), e.message || 'Import impossible');
+        } finally {
+          input.onchange = null;
+        }
+      };
+      input.click();
+    } catch (e) {
+      showMsg($('plErr'), e.message || 'Import impossible');
+    }
+  }
+
+  async function pickAndImportJingles(mode) {
+    showMsg($('jgErr'), '');
+    showMsg($('jgImportErr'), '');
+    setImportStatus('', 'jingle');
+    try {
+      if (hasNativePicker()) {
+        if (mode === 'folder') {
+          const picked = await window.pywebview.api.pick_audio_folder();
+          if (!picked || !picked.ok) throw new Error((picked && picked.error) || 'Sélection annulée');
+          const folder = picked.folder || (picked.paths && picked.paths[0]) || '';
+          if (!folder) return;
+          setImportStatus('Import du dossier…', 'jingle');
+          const result = await api('POST', '/media/import-folder', { folder, kind: 'jingle', recursive: true });
+          await finishJingleImport(result);
+          return;
+        }
+        const picked = await window.pywebview.api.pick_audio_files(mode === 'many');
+        if (!picked || !picked.ok) throw new Error((picked && picked.error) || 'Sélection annulée');
+        if (!(picked.paths || []).length) return;
+        setImportStatus('Import…', 'jingle');
+        const result = await importDiskPaths(picked.paths, 'jingle');
+        await finishJingleImport(result);
+        return;
+      }
+      const input = $(mode === 'folder' ? 'fileJingleFolder' : (mode === 'many' ? 'fileJingleMany' : 'fileJingleOne'));
+      if (!input) throw new Error('Sélecteur fichier indisponible');
+      input.value = '';
+      input.onchange = async () => {
+        try {
+          if (!input.files || !input.files.length) return;
+          setImportStatus('Import…', 'jingle');
+          const result = await importBrowserFiles(input.files, 'jingle');
+          await finishJingleImport(result);
+        } catch (e) {
+          showMsg($('jgImportErr') || $('jgErr'), e.message || 'Import impossible');
+        } finally {
+          input.onchange = null;
+        }
+      };
+      input.click();
+    } catch (e) {
+      showMsg($('jgImportErr') || $('jgErr'), e.message || 'Import impossible');
+    }
+  }
+
+  $('btnAddSong') && $('btnAddSong').addEventListener('click', () => pickAndImportSongs('one'));
+  $('btnAddSongs') && $('btnAddSongs').addEventListener('click', () => pickAndImportSongs('many'));
+  $('btnAddSongFolder') && $('btnAddSongFolder').addEventListener('click', () => pickAndImportSongs('folder'));
+  $('btnAddJingle') && $('btnAddJingle').addEventListener('click', () => pickAndImportJingles('one'));
+  $('btnAddJingles') && $('btnAddJingles').addEventListener('click', () => pickAndImportJingles('many'));
+  $('btnAddJingleFolder') && $('btnAddJingleFolder').addEventListener('click', () => pickAndImportJingles('folder'));
+
+  function wireDropPanel(panelId, kind) {
+    const panel = $(panelId);
+    if (!panel) return;
+    ['dragenter', 'dragover'].forEach((evName) => {
+      panel.addEventListener(evName, (ev) => {
+        ev.preventDefault();
+        panel.classList.add('is-drop-target');
+      });
+    });
+    panel.addEventListener('dragleave', (ev) => {
+      if (ev.target !== panel) return;
+      panel.classList.remove('is-drop-target');
+    });
+    panel.addEventListener('drop', async (ev) => {
+      ev.preventDefault();
+      panel.classList.remove('is-drop-target');
+      try {
+        const files = ev.dataTransfer && ev.dataTransfer.files;
+        if (!files || !files.length) return;
+        setImportStatus('Import…', kind === 'jingle' ? 'jingle' : 'song');
+        const result = await importBrowserFiles(files, kind);
+        if (kind === 'jingle') await finishJingleImport(result);
+        else await finishSongImport(result);
+      } catch (e) {
+        showMsg($(kind === 'jingle' ? 'jgImportErr' : 'plErr') || $('jgErr'), e.message || 'Import impossible');
+      }
+    });
+  }
+  wireDropPanel('panel-playlist', 'song');
+  wireDropPanel('panel-jingles', 'jingle');
+
   $('btnImportSong') && $('btnImportSong').addEventListener('click', async () => {
     showMsg($('plErr'), '');
     try {
       const path = ($('importSongPath').value || '').trim();
       if (!path) throw new Error('Indiquez le chemin du fichier');
-      const data = await api('POST', '/media/import', { path, kind: 'song' });
-      const item = data.item;
-      playlistState = playlistState || { id: 'pl_default', items: [] };
-      playlistState.items = (playlistState.items || []).concat([{ media_id: item.id, order: 0 }]);
-      await api('POST', '/playlists/update', {
-        id: playlistState.id,
-        items: playlistState.items,
-        play_mode: $('playMode').value,
-        loop: $('plLoop').checked,
-      });
+      const result = await importDiskPaths([path], 'song');
+      await finishSongImport(result);
       $('importSongPath').value = '';
-      await refreshPlaylist();
     } catch (e) {
       showMsg($('plErr'), e.message || 'Import impossible');
     }
@@ -600,18 +852,15 @@
 
   $('btnImportJingle') && $('btnImportJingle').addEventListener('click', async () => {
     showMsg($('jgErr'), '');
+    showMsg($('jgImportErr'), '');
     try {
       const path = ($('importJinglePath').value || '').trim();
       if (!path) throw new Error('Indiquez le chemin du fichier');
-      const data = await api('POST', '/media/import', { path, kind: 'jingle' });
-      const bt = schedule.between_tracks || { jingle_ids: [] };
-      bt.jingle_ids = (bt.jingle_ids || []).concat([data.item.id]);
-      schedule.between_tracks = bt;
-      await api('POST', '/jingles/schedule', { schedule });
+      const result = await importDiskPaths([path], 'jingle');
+      await finishJingleImport(result);
       $('importJinglePath').value = '';
-      await refreshJingles();
     } catch (e) {
-      showMsg($('jgErr'), e.message || 'Import impossible');
+      showMsg($('jgImportErr') || $('jgErr'), e.message || 'Import impossible');
     }
   });
 

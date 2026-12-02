@@ -233,6 +233,49 @@ def import_media_file(src: str | Path, *, kind: str = "song", title: str | None 
     return item
 
 
+def list_audio_files_in_folder(folder: str | Path, *, recursive: bool = True) -> list[str]:
+    """Liste les fichiers audio d’un dossier (chemins absolus)."""
+    root = Path(folder).expanduser()
+    if not root.is_dir():
+        raise FileNotFoundError(f"Dossier introuvable : {root}")
+    found: list[str] = []
+    if recursive:
+        iterator = root.rglob("*")
+    else:
+        iterator = root.glob("*")
+    for path in iterator:
+        if path.is_file() and path.suffix.lower() in AUDIO_EXTS:
+            found.append(str(path.resolve()))
+    found.sort(key=lambda p: p.lower())
+    return found
+
+
+def import_media_batch(
+    paths: list[str] | list[Path],
+    *,
+    kind: str = "song",
+) -> dict[str, Any]:
+    """Importe plusieurs fichiers ; continue sur erreur individuelle."""
+    imported: list[dict[str, Any]] = []
+    errors: list[dict[str, str]] = []
+    for raw in paths:
+        src = str(raw or "").strip()
+        if not src:
+            continue
+        try:
+            imported.append(import_media_file(src, kind=kind))
+        except (FileNotFoundError, ValueError, OSError) as e:
+            errors.append({"path": src, "error": str(e)})
+        except Exception as e:  # noqa: BLE001 — lot : ne pas tout annuler
+            errors.append({"path": src, "error": str(e)})
+    return {
+        "ok": True,
+        "imported": imported,
+        "errors": errors,
+        "count": len(imported),
+    }
+
+
 def delete_media(media_id: str) -> bool:
     lib = load_media_library()
     items = [it for it in (lib.get("items") or []) if isinstance(it, dict)]
