@@ -300,6 +300,81 @@ class RadioOfflineTests(unittest.TestCase):
             ENGINE._streaming = False
         ENGINE.stop()
 
+    def test_import_batch_and_folder(self) -> None:
+        from radio_store import (
+            import_media_batch,
+            list_audio_files_in_folder,
+            list_media,
+        )
+
+        b = self.tmp / "tone-batch-b.wav"
+        c = self.tmp / "sub" / "tone-batch-c.wav"
+        c.parent.mkdir(parents=True, exist_ok=True)
+        _write_tone(b)
+        _write_tone(c)
+        # fichier non audio ignoré / erreur
+        junk = self.tmp / "readme.txt"
+        junk.write_text("nope", encoding="utf-8")
+
+        result = import_media_batch(
+            [str(self.tone), str(b), str(junk)],
+            kind="song",
+        )
+        self.assertEqual(result["count"], 2, result)
+        self.assertEqual(len(result["errors"]), 1, result)
+        self.assertEqual(len(list_media(kind="song")), 2)
+
+        found = list_audio_files_in_folder(self.tmp, recursive=True)
+        self.assertGreaterEqual(len(found), 3)
+        folder_result = import_media_batch(found, kind="song")
+        # déjà importés → copies supplémentaires OK (nouveaux ids)
+        self.assertGreaterEqual(folder_result["count"], 3, folder_result)
+
+    def test_http_import_batch_and_upload(self) -> None:
+        import base64
+        import local_server
+
+        b = self.tmp / "tone-http-b.wav"
+        _write_tone(b)
+        httpd, port = local_server.start_server(0)
+
+        def _json(method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
+            conn = HTTPConnection("127.0.0.1", port, timeout=5)
+            raw = json.dumps(body or {}).encode("utf-8") if body is not None or method == "POST" else None
+            headers = {"Content-Type": "application/json"} if raw is not None else {}
+            conn.request(method, path, body=raw, headers=headers)
+            resp = conn.getresponse()
+            data = json.loads(resp.read().decode("utf-8") or "{}")
+            conn.close()
+            return resp.status, data
+
+        try:
+            code, batch = _json("POST", "/media/import-batch", {
+                "kind": "song",
+                "paths": [str(self.tone), str(b)],
+            })
+            self.assertEqual(code, 200, batch)
+            self.assertEqual(batch.get("count"), 2, batch)
+
+            code, folder = _json("POST", "/media/import-folder", {
+                "kind": "jingle",
+                "folder": str(self.tmp),
+                "recursive": False,
+            })
+            self.assertEqual(code, 200, folder)
+            self.assertGreaterEqual(folder.get("count") or 0, 1, folder)
+
+            payload = base64.b64encode(self.tone.read_bytes()).decode("ascii")
+            code, up = _json("POST", "/media/upload", {
+                "kind": "song",
+                "files": [{"filename": "upload-tone.wav", "data_base64": payload}],
+            })
+            self.assertEqual(code, 200, up)
+            self.assertEqual(up.get("count"), 1, up)
+        finally:
+            httpd.shutdown()
+            threading.Thread(target=httpd.server_close, daemon=True).start()
+
     def test_play_now_jumps_to_chosen_track(self) -> None:
         """Double-clic file : play-now lit le titre choisi immédiatement."""
         from radio_engine import ENGINE

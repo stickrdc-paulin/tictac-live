@@ -291,6 +291,8 @@ def main() -> int:
         print("Installez pywebview : python -m pip install pywebview")
         return 1
 
+    from studio_bridge import StudioBridge
+
     httpd, port = start_server(0)
     url = f"http://127.0.0.1:{port}/"
 
@@ -302,6 +304,7 @@ def main() -> int:
         min_size=(720, 560),
         confirm_close=True,
         background_color="#14110E",
+        js_api=StudioBridge(),
     )
 
     def _shutdown() -> None:

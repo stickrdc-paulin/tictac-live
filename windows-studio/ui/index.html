@@ -131,13 +131,27 @@
           </select>
         </label>
         <label class="check-row toolbar-check"><input type="checkbox" id="plLoop" checked> Boucle</label>
-        <div class="toolbar-grow row-actions">
-          <input id="importSongPath" placeholder="C:\Musique\titre.mp3" aria-label="Chemin fichier à importer">
-          <button type="button" class="btn ghost btn-compact" id="btnImportSong">Importer</button>
-          <button type="button" class="btn ghost btn-compact" id="btnSavePlaylist">Enregistrer</button>
+        <div class="import-actions row-actions">
+          <button type="button" class="btn primary btn-compact" id="btnAddSong">Ajouter…</button>
+          <button type="button" class="btn ghost btn-compact" id="btnAddSongs">Ajouter plusieurs…</button>
+          <button type="button" class="btn ghost btn-compact" id="btnAddSongFolder">Ajouter un dossier…</button>
+          <button type="button" class="btn ghost btn-compact" id="btnSavePlaylist">Enregistrer la file</button>
         </div>
       </div>
+      <p class="hint import-hint">Sélectionnez des fichiers audio (ou un dossier). Glissez-déposez aussi sur la file.</p>
+      <input type="file" id="fileSongOne" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac" hidden>
+      <input type="file" id="fileSongMany" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac" multiple hidden>
+      <input type="file" id="fileSongFolder" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac" webkitdirectory directory multiple hidden>
+      <div class="drop-zone" id="songDropZone" hidden aria-hidden="true">Déposez les fichiers audio ici</div>
+      <details class="path-fallback">
+        <summary>Chemin manuel (avancé)</summary>
+        <div class="row-actions">
+          <input id="importSongPath" placeholder="C:\Musique\titre.mp3" aria-label="Chemin fichier à importer">
+          <button type="button" class="btn ghost btn-compact" id="btnImportSong">Importer chemin</button>
+        </div>
+      </details>
       <p class="err" id="plErr" hidden></p>
+      <p class="meta-line" id="plImportStatus" hidden></p>
       <p class="list-caption" id="plQueueCaption">File <span id="plCount">0</span></p>
       <ul id="playlistItems" class="media-list queue-list"></ul>
       <p class="list-caption">Bibliothèque (hors file)</p>
@@ -162,10 +176,21 @@
         </div>
       </header>
       <div class="toolbar toolbar-wrap">
-        <div class="toolbar-grow row-actions">
-          <input id="importJinglePath" placeholder="C:\Jingles\ident.mp3" aria-label="Chemin jingle">
-          <button type="button" class="btn ghost btn-compact" id="btnImportJingle">Importer</button>
+        <div class="import-actions row-actions">
+          <button type="button" class="btn primary btn-compact" id="btnAddJingle">Ajouter jingle…</button>
+          <button type="button" class="btn ghost btn-compact" id="btnAddJingles">Ajouter plusieurs…</button>
+          <button type="button" class="btn ghost btn-compact" id="btnAddJingleFolder">Ajouter un dossier…</button>
         </div>
+        <input type="file" id="fileJingleOne" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac" hidden>
+        <input type="file" id="fileJingleMany" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac" multiple hidden>
+        <input type="file" id="fileJingleFolder" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac" webkitdirectory directory multiple hidden>
+        <details class="path-fallback">
+          <summary>Chemin manuel (avancé)</summary>
+          <div class="row-actions">
+            <input id="importJinglePath" placeholder="C:\Jingles\ident.mp3" aria-label="Chemin jingle">
+            <button type="button" class="btn ghost btn-compact" id="btnImportJingle">Importer chemin</button>
+          </div>
+        </details>
         <label class="check-row toolbar-check"><input type="checkbox" id="btEnabled"> Entre titres</label>
         <label class="toolbar-field">
           <span>Tous les N</span>

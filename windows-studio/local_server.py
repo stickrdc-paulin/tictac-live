@@ -2,10 +2,13 @@
 """Serveur local : UI régie + proxy API WordPress + cache offline + radio locale."""
 from __future__ import annotations
 
+import base64
 import json
 import mimetypes
 import sys
+import tempfile
 import threading
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -37,7 +40,11 @@ from radio_store import (
     create_playlist,
     delete_media,
     get_active_playlist,
+    AUDIO_EXTS,
+    import_media_batch,
     import_media_file,
+    list_audio_files_in_folder,
+    _safe_filename,
     list_media,
     load_jingle_schedule,
     load_playlists,
@@ -245,6 +252,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, ENGINE.play_now(str(body.get("id") or "")))
         if path == "/media/import":
             return self._media_import()
+        if path == "/media/import-batch":
+            return self._media_import_batch()
+        if path == "/media/import-folder":
+            return self._media_import_folder()
+        if path == "/media/upload":
+            return self._media_upload()
         if path == "/media/delete":
             return self._media_delete()
         if path == "/playlists/update":
@@ -537,6 +550,90 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             return self._json(500, {"ok": False, "error": str(e)})
         self._json(200, {"ok": True, "item": item})
+
+    def _media_import_batch(self) -> None:
+        body = self._read_json()
+        kind = str(body.get("kind") or "song")
+        raw_paths = body.get("paths")
+        if not isinstance(raw_paths, list) or not raw_paths:
+            return self._json(400, {"ok": False, "error": "Liste de chemins requise"})
+        paths = [str(p).strip() for p in raw_paths if str(p).strip()]
+        result = import_media_batch(paths, kind=kind)
+        self._json(200, result)
+
+    def _media_import_folder(self) -> None:
+        body = self._read_json()
+        kind = str(body.get("kind") or "song")
+        folder = str(body.get("folder") or body.get("path") or "").strip()
+        recursive = bool(body.get("recursive", True))
+        if not folder:
+            return self._json(400, {"ok": False, "error": "Dossier requis"})
+        try:
+            paths = list_audio_files_in_folder(folder, recursive=recursive)
+        except FileNotFoundError as e:
+            return self._json(404, {"ok": False, "error": str(e)})
+        except Exception as e:
+            return self._json(500, {"ok": False, "error": str(e)})
+        if not paths:
+            return self._json(200, {
+                "ok": True,
+                "imported": [],
+                "errors": [],
+                "count": 0,
+                "message": "Aucun fichier audio dans ce dossier",
+            })
+        result = import_media_batch(paths, kind=kind)
+        result["folder"] = folder
+        self._json(200, result)
+
+    def _media_upload(self) -> None:
+        """Import depuis le navigateur (File API) quand le chemin disque n’est pas exposé."""
+        body = self._read_json()
+        kind = str(body.get("kind") or "song")
+        files = body.get("files")
+        if not isinstance(files, list) or not files:
+            # Compat : un seul fichier
+            filename = str(body.get("filename") or "").strip()
+            b64 = str(body.get("data_base64") or "")
+            if filename and b64:
+                files = [{"filename": filename, "data_base64": b64}]
+            else:
+                return self._json(400, {"ok": False, "error": "Fichiers requis"})
+        imported: list[dict[str, Any]] = []
+        errors: list[dict[str, str]] = []
+        for entry in files:
+            if not isinstance(entry, dict):
+                continue
+            filename = str(entry.get("filename") or "audio.bin").strip() or "audio.bin"
+            b64 = str(entry.get("data_base64") or "")
+            if not b64:
+                errors.append({"path": filename, "error": "Données manquantes"})
+                continue
+            suf = Path(filename).suffix.lower()
+            if suf and suf not in AUDIO_EXTS:
+                errors.append({"path": filename, "error": f"Extension non supportée : {suf}"})
+                continue
+            tmp: Path | None = None
+            try:
+                raw = base64.b64decode(b64, validate=False)
+                tmp = Path(tempfile.gettempdir()) / f"tt-up-{uuid.uuid4().hex[:10]}-{_safe_filename(filename)}"
+                tmp.write_bytes(raw)
+                item = import_media_file(tmp, kind=kind, title=Path(filename).stem)
+                imported.append(item)
+            except Exception as e:  # noqa: BLE001
+                errors.append({"path": filename, "error": str(e)})
+            finally:
+                if tmp is not None:
+                    try:
+                        tmp.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+        self._json(200, {
+            "ok": True,
+            "imported": imported,
+            "errors": errors,
+            "count": len(imported),
+        })
 
     def _media_delete(self) -> None:
         body = self._read_json()
