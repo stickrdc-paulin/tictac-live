@@ -16,7 +16,9 @@
   let mediaJingles = [];
   let schedule = null;
   let statusTimer = 0;
+  let progressTimer = 0;
   let passwordDirty = false;
+  let lastStatus = null;
   /** @type {HTMLAudioElement | null} */
   let localAudio = null;
   let localMediaId = null;
@@ -65,6 +67,11 @@
     // Fichier manquant / codec non supporté : pas d’« ended » → avancer.
     localAudio.addEventListener('error', () => {
       notifyLocalAdvance();
+    });
+    localAudio.addEventListener('timeupdate', () => {
+      if (lastStatus && lastStatus.playing && !lastStatus.streaming) {
+        paintProgress(lastStatus);
+      }
     });
     return localAudio;
   }
@@ -118,6 +125,53 @@
     return data;
   }
 
+  function formatClock(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return m + ':' + String(r).padStart(2, '0');
+  }
+
+  function paintProgress(st) {
+    const fill = $('npProgress');
+    const elapsedEl = $('npElapsed');
+    const remainEl = $('npRemaining');
+    if (!st || !st.playing) {
+      if (fill) {
+        fill.style.width = '0%';
+        fill.className = 'antenna-progress-fill';
+      }
+      if (elapsedEl) elapsedEl.textContent = '0:00';
+      if (remainEl) remainEl.textContent = '—';
+      return;
+    }
+    let elapsed = Number(st.elapsed_s) || 0;
+    let duration = 0;
+    if (localAudio && localMediaId && st.current && st.current.id === localMediaId) {
+      if (Number.isFinite(localAudio.currentTime)) elapsed = localAudio.currentTime;
+      if (Number.isFinite(localAudio.duration) && localAudio.duration > 0) {
+        duration = localAudio.duration;
+      }
+    }
+    if (st.current && st.current.duration_ms) {
+      duration = Math.max(duration, Number(st.current.duration_ms) / 1000);
+    }
+    if (elapsedEl) elapsedEl.textContent = formatClock(elapsed);
+    if (remainEl) {
+      remainEl.textContent = duration > 0 ? ('−' + formatClock(Math.max(0, duration - elapsed))) : '—';
+    }
+    if (fill) {
+      const pct = duration > 0 ? Math.min(100, (elapsed / duration) * 100) : 0;
+      fill.style.width = pct + '%';
+      fill.className = 'antenna-progress-fill';
+      if (duration > 0) {
+        const left = duration - elapsed;
+        if (left <= 10) fill.classList.add('is-end-critical');
+        else if (left <= 30) fill.classList.add('is-end-soon');
+      }
+    }
+  }
+
   function switchTab(name) {
     activeTab = name;
     document.querySelectorAll('.tab').forEach((btn) => {
@@ -127,7 +181,7 @@
       const panel = $('panel-' + id);
       if (panel) panel.hidden = id !== name;
     });
-    if (studioTitle) studioTitle.textContent = titles[name] || 'Régie';
+    if (studioTitle) studioTitle.textContent = titles[name] || 'Radio';
     if (nowPlaying) nowPlaying.hidden = name === 'reporters';
     if (name === 'playlist') refreshPlaylist().catch(() => {});
     if (name === 'jingles') refreshJingles().catch(() => {});
@@ -143,31 +197,79 @@
   }
 
   function renderNow(st) {
+    lastStatus = st;
     const cur = st.current;
     const nxt = st.next;
     const curLabel = cur ? ((cur.kind === 'jingle' ? '[Jingle] ' : '') + cur.title) : '—';
     const nextLabel = nxt ? ((nxt.kind === 'jingle' ? '[Jingle] ' : '') + nxt.title) : '—';
     if ($('npCurrent')) $('npCurrent').textContent = curLabel;
     if ($('npNext')) $('npNext').textContent = nextLabel;
+    if (nowPlaying) {
+      nowPlaying.classList.toggle('is-live', !!(st.streaming || (st.playing && !st.paused)));
+    }
+    if ($('npStateLabel')) {
+      // paused avant streaming : ne pas afficher « Diffusion live » si la sortie est coupée
+      if (st.paused) $('npStateLabel').textContent = 'En pause';
+      else if (st.streaming) $('npStateLabel').textContent = 'Diffusion live';
+      else if (st.playing) $('npStateLabel').textContent = 'Lecture locale';
+      else $('npStateLabel').textContent = 'À l’antenne';
+    }
+    if ($('npMode')) {
+      $('npMode').textContent = st.play_mode ? ('Mode ' + st.play_mode) : '—';
+    }
     if (airNow) {
-      airNow.textContent = st.streaming
-        ? ('Diff. ' + (cur ? cur.title : '…'))
-        : (st.playing ? ('Loc. ' + (cur ? cur.title : '…')) : 'Antenne arrêtée');
-      airNow.className = 'pill' + (st.streaming || st.playing ? ' is-live' : '');
+      if (st.paused) {
+        airNow.textContent = 'Pause · ' + (cur ? cur.title : '…');
+        airNow.className = 'status-chip is-cache';
+      } else if (st.streaming) {
+        airNow.textContent = 'ON AIR · ' + (cur ? cur.title : '…');
+        airNow.className = 'status-chip is-air';
+      } else if (st.playing) {
+        airNow.textContent = 'Local · ' + (cur ? cur.title : '…');
+        airNow.className = 'status-chip is-live';
+      } else {
+        airNow.textContent = 'Antenne arrêtée';
+        airNow.className = 'status-chip';
+      }
     }
     const bits = [];
-    if (st.play_mode) bits.push('Mode ' + st.play_mode);
-    if (st.streaming) bits.push('Icecast/Shoutcast ON');
+    if (st.streaming && !st.paused) bits.push('Icecast/Shoutcast ON');
     if (st.ffmpeg_found === false) bits.push('ffmpeg manquant');
     if (st.error) bits.push(st.error);
-    if (typeof st.elapsed_s === 'number' && st.playing) bits.push(Math.floor(st.elapsed_s) + 's');
     if ($('npMeta')) $('npMeta').textContent = bits.join(' · ');
     if ($('stStatus')) {
-      $('stStatus').textContent = st.streaming
-        ? ('Statut : diffusion active' + (cur ? ' — ' + cur.title : ''))
-        : (st.playing ? 'Statut : lecture locale' : 'Statut : arrêté');
+      const liveOn = !!(st.streaming && !st.paused);
+      $('stStatus').className = 'stream-status' + (liveOn ? ' is-on' : '');
+      if (st.paused) {
+        $('stStatus').textContent = st.streaming
+          ? ('En pause (diffusion coupée)' + (cur ? ' — ' + cur.title : ''))
+          : ('Pause (locale)' + (cur ? ' — ' + cur.title : ''));
+      } else if (st.streaming) {
+        $('stStatus').textContent = 'Diffusion active' + (cur ? ' — ' + cur.title : '');
+      } else if (st.playing) {
+        $('stStatus').textContent = 'Lecture locale';
+      } else {
+        $('stStatus').textContent = 'Arrêté';
+      }
     }
+    if ($('btnRadioPlay')) {
+      $('btnRadioPlay').textContent = st.paused ? 'Reprendre' : 'Lecture';
+    }
+    if ($('btnRadioPause')) {
+      $('btnRadioPause').disabled = !!st.streaming;
+      $('btnRadioPause').title = st.streaming
+        ? 'Indisponible pendant la diffusion live — utilisez Arrêter'
+        : 'Pause';
+    }
+    paintProgress(st);
     syncLocalMonitor(st);
+    markPlayingInQueue(cur && cur.id);
+  }
+
+  function markPlayingInQueue(mediaId) {
+    document.querySelectorAll('#playlistItems .media-row').forEach((row) => {
+      row.classList.toggle('is-playing', !!(mediaId && row.getAttribute('data-id') === mediaId));
+    });
   }
 
   async function pollStatus() {
@@ -179,7 +281,11 @@
 
   function startStatusPoll() {
     clearInterval(statusTimer);
+    clearInterval(progressTimer);
     statusTimer = setInterval(pollStatus, 1500);
+    progressTimer = setInterval(() => {
+      if (lastStatus) paintProgress(lastStatus);
+    }, 500);
     pollStatus();
   }
 
@@ -198,19 +304,30 @@
 
   function renderPlaylistItems() {
     const ul = $('playlistItems');
+    const lib = $('playlistLib');
     const empty = $('plEmpty');
+    const countEl = $('plCount');
     if (!ul) return;
     ul.innerHTML = '';
+    if (lib) lib.innerHTML = '';
     const items = (playlistState && playlistState.items) || [];
     const byId = Object.fromEntries(mediaSongs.map((m) => [m.id, m]));
+    if (countEl) countEl.textContent = String(items.length);
     if (empty) empty.hidden = items.length > 0 || mediaSongs.length > 0;
 
-    // File playlist
     items.forEach((it, idx) => {
       const m = byId[it.media_id];
       const li = document.createElement('li');
-      li.className = 'media-row';
-      li.innerHTML = '<span class="media-title">' + escapeHtml((m && m.title) || it.media_id) + '</span>';
+      li.className = 'media-row' + (idx === 0 ? ' is-head' : '');
+      li.setAttribute('data-id', it.media_id);
+      li.setAttribute('data-playable', '1');
+      li.title = 'Double-clic : lire maintenant';
+      const title = document.createElement('span');
+      title.className = 'media-title';
+      title.innerHTML = '<span class="media-idx">' + (idx + 1) + '.</span>'
+        + escapeHtml((m && m.title) || it.media_id)
+        + (idx === 0 ? ' <em class="meta">tête de file</em>' : '');
+      li.appendChild(title);
       const actions = document.createElement('div');
       actions.className = 'row-actions';
       const up = document.createElement('button');
@@ -218,18 +335,19 @@
       up.className = 'btn ghost btn-compact';
       up.textContent = '↑';
       up.disabled = idx === 0;
-      up.onclick = () => moveItem(idx, -1);
+      up.onclick = (ev) => { ev.stopPropagation(); moveItem(idx, -1); };
       const down = document.createElement('button');
       down.type = 'button';
       down.className = 'btn ghost btn-compact';
       down.textContent = '↓';
       down.disabled = idx === items.length - 1;
-      down.onclick = () => moveItem(idx, 1);
+      down.onclick = (ev) => { ev.stopPropagation(); moveItem(idx, 1); };
       const rm = document.createElement('button');
       rm.type = 'button';
       rm.className = 'btn ghost btn-compact';
       rm.textContent = 'Retirer';
-      rm.onclick = () => {
+      rm.onclick = (ev) => {
+        ev.stopPropagation();
         playlistState.items = items.filter((_, i) => i !== idx);
         renderPlaylistItems();
       };
@@ -237,16 +355,20 @@
       actions.appendChild(down);
       actions.appendChild(rm);
       li.appendChild(actions);
+      li.addEventListener('dblclick', (ev) => {
+        if (ev.target.closest('button')) return;
+        playNowAt(idx).catch((e) => showMsg($('plErr'), e.message || 'Lecture impossible'));
+      });
       ul.appendChild(li);
     });
 
-    // Bibliothèque non dans la file
     const inPl = new Set(items.map((x) => x.media_id));
+    const libTarget = lib || ul;
     mediaSongs.forEach((m) => {
       if (inPl.has(m.id)) return;
       const li = document.createElement('li');
       li.className = 'media-row is-lib';
-      li.innerHTML = '<span class="media-title">' + escapeHtml(m.title) + ' <em class="meta">(bibliothèque)</em></span>';
+      li.innerHTML = '<span class="media-title">' + escapeHtml(m.title) + '</span>';
       const actions = document.createElement('div');
       actions.className = 'row-actions';
       const add = document.createElement('button');
@@ -268,8 +390,10 @@
       actions.appendChild(add);
       actions.appendChild(del);
       li.appendChild(actions);
-      ul.appendChild(li);
+      libTarget.appendChild(li);
     });
+
+    if (lastStatus && lastStatus.current) markPlayingInQueue(lastStatus.current.id);
   }
 
   function moveItem(idx, delta) {
@@ -281,6 +405,27 @@
     items[j] = t;
     playlistState.items = items;
     renderPlaylistItems();
+  }
+
+  async function playNowAt(idx) {
+    showMsg($('plErr'), '');
+    const items = (playlistState.items || []).slice();
+    if (idx < 0 || idx >= items.length) return;
+    const mediaId = items[idx].media_id;
+    // Visuel My Radiomatisme : remonter en tête de file, puis lecture immédiate.
+    const [picked] = items.splice(idx, 1);
+    items.unshift(picked);
+    playlistState.items = items;
+    await api('POST', '/playlists/update', {
+      id: playlistState.id,
+      items: playlistState.items,
+      play_mode: $('playMode').value,
+      loop: $('plLoop').checked,
+    });
+    renderPlaylistItems();
+    const st = await api('POST', '/radio/play-now', { id: mediaId });
+    if (st.error) throw new Error(st.error);
+    renderNow(st);
   }
 
   function escapeHtml(s) {
@@ -332,6 +477,7 @@
         id: playlistState && playlistState.id,
         play_mode: $('playMode').value,
       });
+      pollStatus();
     } catch (e) {
       showMsg($('plErr'), e.message);
     }
@@ -354,56 +500,79 @@
 
   function renderJingleLists() {
     const cart = $('jingleCart');
+    const cartEmpty = $('cartEmpty');
     const list = $('jingleList');
     const clockUl = $('clockList');
     if (cart) cart.innerHTML = '';
     if (list) list.innerHTML = '';
     if (clockUl) clockUl.innerHTML = '';
     const pool = new Set(((schedule.between_tracks || {}).jingle_ids) || []);
-    const favs = new Set(schedule.favorites || []);
+    const favIds = (schedule.favorites || []).filter(Boolean);
+    const favSet = new Set(favIds);
+    // Cartouche : favoris s’ils existent, sinon tous les jingles (pads fire).
+    const cartItems = favIds.length
+      ? mediaJingles.filter((m) => favSet.has(m.id))
+      : mediaJingles.slice();
+    if (cartEmpty) cartEmpty.hidden = cartItems.length > 0;
+
+    cartItems.forEach((m) => {
+      if (!cart) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn ghost btn-compact cart-btn' + (favSet.has(m.id) ? ' is-fav' : '');
+      b.textContent = m.title;
+      b.title = 'Jouer maintenant';
+      b.onclick = () => api('POST', '/jingles/fire', { id: m.id }).then(pollStatus).catch((e) => showMsg($('jgErr'), e.message));
+      cart.appendChild(b);
+    });
 
     mediaJingles.forEach((m) => {
-      if (cart) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'btn ghost btn-compact cart-btn';
-        b.textContent = m.title;
-        b.title = 'Jouer maintenant';
-        b.onclick = () => api('POST', '/jingles/fire', { id: m.id }).then(pollStatus).catch((e) => showMsg($('jgErr'), e.message));
-        cart.appendChild(b);
-      }
-      if (list) {
-        const li = document.createElement('li');
-        li.className = 'media-row';
-        const inPool = pool.has(m.id);
-        li.innerHTML = '<span class="media-title">' + escapeHtml(m.title) + (inPool ? ' · pool' : '') + '</span>';
-        const actions = document.createElement('div');
-        actions.className = 'row-actions';
-        const toggle = document.createElement('button');
-        toggle.type = 'button';
-        toggle.className = 'btn ghost btn-compact';
-        toggle.textContent = inPool ? 'Retirer du pool' : 'Ajouter au pool';
-        toggle.onclick = () => {
-          const bt = schedule.between_tracks || { jingle_ids: [] };
-          const ids = new Set(bt.jingle_ids || []);
-          if (ids.has(m.id)) ids.delete(m.id); else ids.add(m.id);
-          bt.jingle_ids = [...ids];
-          schedule.between_tracks = bt;
-          renderJingleLists();
-        };
-        const del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'btn ghost btn-compact';
-        del.textContent = 'Supprimer';
-        del.onclick = async () => {
-          await api('POST', '/media/delete', { id: m.id });
-          await refreshJingles();
-        };
-        actions.appendChild(toggle);
-        actions.appendChild(del);
-        li.appendChild(actions);
-        list.appendChild(li);
-      }
+      if (!list) return;
+      const li = document.createElement('li');
+      li.className = 'media-row';
+      const inPool = pool.has(m.id);
+      const isFav = favSet.has(m.id);
+      li.innerHTML = '<span class="media-title">' + escapeHtml(m.title)
+        + (inPool ? ' <em class="meta">· pool</em>' : '')
+        + (isFav ? ' <em class="meta">· cartouche</em>' : '')
+        + '</span>';
+      const actions = document.createElement('div');
+      actions.className = 'row-actions';
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'btn ghost btn-compact';
+      toggle.textContent = inPool ? 'Retirer du pool' : 'Ajouter au pool';
+      toggle.onclick = () => {
+        const bt = schedule.between_tracks || { jingle_ids: [] };
+        const ids = new Set(bt.jingle_ids || []);
+        if (ids.has(m.id)) ids.delete(m.id); else ids.add(m.id);
+        bt.jingle_ids = [...ids];
+        schedule.between_tracks = bt;
+        renderJingleLists();
+      };
+      const favBtn = document.createElement('button');
+      favBtn.type = 'button';
+      favBtn.className = 'btn ghost btn-compact';
+      favBtn.textContent = isFav ? 'Ôter cartouche' : 'Cartouche';
+      favBtn.onclick = () => {
+        const favs = new Set(schedule.favorites || []);
+        if (favs.has(m.id)) favs.delete(m.id); else favs.add(m.id);
+        schedule.favorites = [...favs];
+        renderJingleLists();
+      };
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn ghost btn-compact';
+      del.textContent = 'Supprimer';
+      del.onclick = async () => {
+        await api('POST', '/media/delete', { id: m.id });
+        await refreshJingles();
+      };
+      actions.appendChild(toggle);
+      actions.appendChild(favBtn);
+      actions.appendChild(del);
+      li.appendChild(actions);
+      list.appendChild(li);
     });
 
     (schedule.clock || []).forEach((entry, idx) => {
@@ -471,6 +640,7 @@
       bt.every_n_songs = Number($('btEvery').value) || 3;
       bt.pick = $('btPick').value || 'random';
       schedule.between_tracks = bt;
+      if (!Array.isArray(schedule.favorites)) schedule.favorites = [];
       await api('POST', '/jingles/schedule', { schedule });
       await refreshJingles();
     } catch (e) {
@@ -531,7 +701,10 @@
     try {
       const data = await api('POST', '/stream/test', { config: streamPayload() });
       if (data.warning) showMsg($('stErr'), data.warning);
-      else if ($('stStatus')) $('stStatus').textContent = 'Statut : test OK' + (data.ffmpeg_path ? ' · ' + data.ffmpeg_path : '');
+      else if ($('stStatus')) {
+        $('stStatus').className = 'stream-status';
+        $('stStatus').textContent = 'Test OK' + (data.ffmpeg_path ? ' · ' + data.ffmpeg_path : '');
+      }
     } catch (e) {
       showMsg($('stErr'), e.message || 'Test échoué');
     }
@@ -557,6 +730,15 @@
   $('btnRadioPlay') && $('btnRadioPlay').addEventListener('click', async () => {
     const st = await api('POST', '/radio/play', { stream: false });
     renderNow(st);
+  });
+  $('btnRadioPause') && $('btnRadioPause').addEventListener('click', async () => {
+    try {
+      const st = await api('POST', '/radio/pause', {});
+      if (st.error) showMsg($('plErr') || $('stErr') || $('npMeta'), st.error);
+      renderNow(st);
+    } catch (e) {
+      showMsg($('plErr') || $('stErr'), e.message || 'Pause impossible');
+    }
   });
   $('btnRadioSkip') && $('btnRadioSkip').addEventListener('click', async () => {
     const st = await api('POST', '/radio/skip', {});

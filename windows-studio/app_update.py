@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Vérification de mise à jour TICTAC Studio via GitHub Releases uniquement."""
+"""Vérification de mise à jour Tictac Studio Radio via GitHub Releases uniquement."""
 from __future__ import annotations
 
 import json
@@ -21,15 +21,15 @@ RELEASES_DOWNLOAD_PREFIX = (
 )
 # Noms stables republés à chaque Release (ne changent pas avec le numéro de version).
 STABLE_EXE_NAMES = (
-    "TICTAC-Studio-Regie.exe",
-    "TICTAC-Studio-Regie-Setup.exe",
+    "Tictac-Studio-Radio.exe",
+    "Tictac-Studio-Radio-Setup.exe",
 )
 # Catalogue JSON sur raw GitHub seulement (jamais Verpex / tictachebdo.cd).
 INDEX_URL = (
     "https://raw.githubusercontent.com/stickrdc-paulin/tictac-live/main/downloads/index.json"
 )
 
-_UA = "TICTAC-Studio-Regie/" + APP_VERSION
+_UA = "Tictac-Studio-Radio/" + APP_VERSION
 _cache_lock = threading.Lock()
 _cache: dict[str, Any] | None = None
 
@@ -71,8 +71,8 @@ def _pick_windows_asset(assets: list[dict[str, Any]], tag: str) -> tuple[str, st
     }
     ver = tag.lstrip("vV")
     preferred = [
-        f"TICTAC-Studio-Regie-Setup-{ver}.exe",
-        f"TICTAC-Studio-Regie-{ver}.exe",
+        f"Tictac-Studio-Radio-Setup-{ver}.exe",
+        f"Tictac-Studio-Radio-{ver}.exe",
         *STABLE_EXE_NAMES,
     ]
     for name in preferred:

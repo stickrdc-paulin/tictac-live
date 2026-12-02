@@ -11,7 +11,7 @@ Catalogue : [`downloads/index.json`](downloads/index.json)
 | App | Public | Dossier | Fichier téléchargé (versionné) |
 |-----|--------|---------|--------------------------------|
 | **TICTAC LIVE** | Reporters (Android) | `android-shell/` | `TICTAC-LIVE-1.2.0.apk` |
-| **TICTAC Studio Regie** | Admin / régisseur (Windows) | `windows-studio/` | `TICTAC-Studio-Regie-1.2.1.exe` |
+| **Tictac Studio Radio** | Admin / régisseur (Windows) | `windows-studio/` | `Tictac-Studio-Radio-1.2.1.exe` |
 
 Versions sources : `android-shell/VERSION` (**1.2.0**) et `windows-studio/VERSION` (**1.2.1**).
 
@@ -59,7 +59,7 @@ cd windows-studio
 build-release.bat
 ```
 
-Sorties : `dist\TICTAC-Studio-Regie.exe` et `dist\installer\TICTAC-Studio-Regie-Setup-<version>.exe`, miroir local optionnel dans `downloads/` (gitignoré).  
+Sorties : `dist\Tictac-Studio-Radio.exe` et `dist\installer\Tictac-Studio-Radio-Setup-<version>.exe`, miroir local optionnel dans `downloads/` (gitignoré).  
 Signature : variables `TICTAC_CODE_SIGN_*` (voir `windows-studio/.env.example`). Aucun certificat dans le dépôt.
 
 ## Releases
@@ -70,8 +70,8 @@ Pas de `.exe` / `.apk` sur Verpex, tictachebdo.cd, stickrdc.cd, WHMCS, CDN perso
 Publier les binaires dans GitHub Releases (`latest`) **avec le numéro de version dans le nom** + alias stables :
 
 - `TICTAC-LIVE-1.2.0.apk` + alias `TICTAC-LIVE.apk`
-- `TICTAC-Studio-Regie-1.2.1.exe` + alias `TICTAC-Studio-Regie.exe` (portable)
-- `TICTAC-Studio-Regie-Setup-1.2.1.exe` + alias `TICTAC-Studio-Regie-Setup.exe` (Inno ; retire les anciennes versions)
+- `Tictac-Studio-Radio-1.2.1.exe` + alias `Tictac-Studio-Radio.exe` (portable)
+- `Tictac-Studio-Radio-Setup-1.2.1.exe` + alias `Tictac-Studio-Radio-Setup.exe` (Inno ; retire les anciennes versions)
 - URLs stables : `releases/latest/download/…`
 
 Mettre à jour `downloads/index.json` sur `main` (catalogue secours → URLs `releases/latest`). Les apps (Windows + Android) interrogent l’API Releases en premier.
@@ -82,4 +82,4 @@ Les boutons WordPress (`stick-tth-live-apps.php`, hors repo) doivent pointer exc
 
 Écoute : `https://video2.getstreamhosting.com/radio/8000/stream`  
 
-Encodeur : onglet **Diffusion** de TICTAC Studio Regie (config locale `%LOCALAPPDATA%\TICTAC-Studio\stream_config.json`, ffmpeg requis) ou BUTT/Mixxx. Le mot de passe SOURCE Icecast n’est **jamais** dans le dépôt ni l’APK (uniquement config locale régie si renseigné).
+Encodeur : onglet **Diffusion** de Tictac Studio Radio (config locale `%LOCALAPPDATA%\TICTAC-Studio\stream_config.json`, ffmpeg requis) ou BUTT/Mixxx. Le mot de passe SOURCE Icecast n’est **jamais** dans le dépôt ni l’APK (uniquement config locale régie si renseigné).

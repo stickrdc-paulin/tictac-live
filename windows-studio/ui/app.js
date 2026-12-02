@@ -68,13 +68,13 @@
     if (!netStatus) return;
     if (onlineStatusAvailable && networkOk) {
       netStatus.textContent = 'Réseau OK — statut live';
-      netStatus.className = 'pill is-live';
+      netStatus.className = 'status-chip is-live';
     } else if (fromCache || offlineSession) {
       netStatus.textContent = 'Hors ligne — liste cache';
-      netStatus.className = 'pill is-offline';
+      netStatus.className = 'status-chip is-offline';
     } else {
       netStatus.textContent = 'Réseau indisponible';
-      netStatus.className = 'pill is-offline';
+      netStatus.className = 'status-chip is-offline';
     }
   }
 
@@ -200,7 +200,7 @@
   // —— Régie (adapté de studio.js) ——
   function setListen(text, cls) {
     listenStatus.textContent = text;
-    listenStatus.className = 'pill' + (cls ? ' ' + cls : '');
+    listenStatus.className = 'status-chip' + (cls ? ' ' + cls : '');
   }
   function autoLimit() {
     if (autoMode <= 0) return 0;
@@ -244,7 +244,7 @@
 
   function tickStudioClock() {
     const openFor = (Date.now() - studioOpenedAt) / 1000;
-    let html = 'Régie ouverte : <strong>' + TtDirect.formatDuration(openFor) + '</strong>';
+    let html = 'Studio ouvert : <strong>' + TtDirect.formatDuration(openFor) + '</strong>';
     if (channels.size) {
       const parts = [...channels.values()].map((ch) => escapeHtml(ch.name) + ' ' + TtDirect.formatDuration((Date.now() - ch.listenStartedAt) / 1000));
       html += ' · Mix : ' + parts.join(' · ');

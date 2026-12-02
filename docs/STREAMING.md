@@ -11,7 +11,7 @@
 
 ## Encodeur studio — secrets hors git
 
-### Option A — TICTAC Studio Regie (Windows, V1)
+### Option A — Tictac Studio Radio (Windows, V1)
 
 Dans l’app : onglet **Diffusion**. Config locale dans `%LOCALAPPDATA%\TICTAC-Studio\stream_config.json` (password SOURCE inclus, jamais syncé vers tictachebdo.cd ni le dépôt). Prérequis : **ffmpeg** dans le PATH (ou chemin renseigné). Playlists / jingles : onglets dédiés (inspiration My Radiomatisme).
 
@@ -34,5 +34,5 @@ Le mot de passe SOURCE se régénère dans le panneau GetStreamHosting. Ne pas l
 
 1. Compte WordPress avec droit de contribution sur tictachebdo.cd
 2. App TICTAC LIVE → onglet **Reporter** (ou `/direct/reporter.php`)
-3. Régisseur / admin ouvre Studio Regie (ou `/direct/studio.php`) et sélectionne le micro
-4. Playlists / jingles : Studio Regie pousse les fichiers vers Icecast via ffmpeg ; le mix reporters WebRTC reste écoute locale en V1
+3. Régisseur / admin ouvre Tictac Studio Radio (ou `/direct/studio.php`) et sélectionne le micro
+4. Playlists / jingles : Tictac Studio Radio pousse les fichiers vers Icecast via ffmpeg ; le mix reporters WebRTC reste écoute locale en V1

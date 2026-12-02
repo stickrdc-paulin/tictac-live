@@ -67,9 +67,12 @@ class RadioOfflineTests(unittest.TestCase):
                 ENGINE._seq_index = 0
                 ENGINE._songs_since_jingle = 0
                 ENGINE._fire_jingle_id = None
+                ENGINE._play_now_id = None
                 ENGINE._error = ""
                 ENGINE._current = None
                 ENGINE._next = None
+                ENGINE._paused = False
+                ENGINE._streaming = False
         except Exception:
             pass
 
@@ -257,6 +260,82 @@ class RadioOfflineTests(unittest.TestCase):
         finally:
             httpd.shutdown()
             threading.Thread(target=httpd.server_close, daemon=True).start()
+
+    def test_pause_local_works_and_resume(self) -> None:
+        from radio_engine import ENGINE
+        from radio_store import get_active_playlist, import_media_file, update_playlist
+
+        item = import_media_file(str(self.tone), kind="song", title="Pause-Local")
+        pl = get_active_playlist()
+        update_playlist(pl["id"], {"items": [{"media_id": item["id"], "order": 0}], "loop": True})
+        st = ENGINE.play(stream=False)
+        self.assertTrue(st.get("playing"), st)
+        self.assertEqual(self._wait_current_id(ENGINE), item["id"], ENGINE.status())
+        paused = ENGINE.pause()
+        self.assertTrue(paused.get("paused"), paused)
+        self.assertNotEqual(paused.get("ok"), False)
+        resumed = ENGINE.play(stream=False)
+        self.assertTrue(resumed.get("playing"), resumed)
+        self.assertFalse(resumed.get("paused"), resumed)
+        ENGINE.stop()
+
+    def test_pause_refused_while_streaming(self) -> None:
+        """Pause live tuerait ffmpeg : le moteur refuse (UI désactive aussi le bouton)."""
+        from radio_engine import ENGINE
+        from radio_store import get_active_playlist, import_media_file, update_playlist
+
+        item = import_media_file(str(self.tone), kind="song", title="Pause-Live")
+        pl = get_active_playlist()
+        update_playlist(pl["id"], {"items": [{"media_id": item["id"], "order": 0}], "loop": True})
+        st = ENGINE.play(stream=False)
+        self.assertTrue(st.get("playing"), st)
+        with ENGINE._lock:
+            ENGINE._streaming = True
+        refused = ENGINE.pause()
+        self.assertFalse(refused.get("ok"), refused)
+        self.assertIn("live", (refused.get("error") or "").lower())
+        self.assertFalse(refused.get("paused"), refused)
+        self.assertTrue(refused.get("streaming"), refused)
+        with ENGINE._lock:
+            ENGINE._streaming = False
+        ENGINE.stop()
+
+    def test_play_now_jumps_to_chosen_track(self) -> None:
+        """Double-clic file : play-now lit le titre choisi immédiatement."""
+        from radio_engine import ENGINE
+        from radio_store import get_active_playlist, import_media_file, update_playlist
+
+        a = import_media_file(str(self.tone), kind="song", title="Now-A")
+        b_path = self.tmp / "tone-now-b.wav"
+        _write_tone(b_path)
+        b = import_media_file(str(b_path), kind="song", title="Now-B")
+        pl = get_active_playlist()
+        update_playlist(
+            pl["id"],
+            {
+                "items": [
+                    {"media_id": a["id"], "order": 0},
+                    {"media_id": b["id"], "order": 1},
+                ],
+                "loop": False,
+                "play_mode": "sequential",
+            },
+        )
+        st = ENGINE.play(stream=False)
+        self.assertTrue(st.get("playing"), st)
+        self.assertEqual(self._wait_current_id(ENGINE), a["id"], ENGINE.status())
+        jumped = ENGINE.play_now(b["id"])
+        self.assertTrue(jumped.get("ok"), jumped)
+        landed = None
+        deadline = time.time() + 3.0
+        while time.time() < deadline:
+            cur = (ENGINE.status().get("current") or {}).get("id")
+            if cur == b["id"]:
+                landed = cur
+                break
+            time.sleep(0.05)
+        self.assertEqual(landed, b["id"], ENGINE.status())
+        ENGINE.stop()
 
 
 if __name__ == "__main__":

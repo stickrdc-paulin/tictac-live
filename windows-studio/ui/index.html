@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TICTAC Studio — Régie</title>
+  <title>Tictac Studio Radio</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -11,23 +11,23 @@
     <p id="updateBannerText"></p>
     <a id="updateBannerLink" class="btn primary update-banner__btn" href="#" target="_blank" rel="noopener noreferrer">Télécharger</a>
   </div>
-  <div id="view-login" class="view">
+  <div id="view-login" class="view view-login">
     <header class="hero">
-      <p class="eyebrow">TIC-TAC Hebdo</p>
-      <h1>TICTAC Studio</h1>
-      <p class="lead">Régie audio — reporters, playlists et diffusion. Pas de site web.</p>
+      <p class="brand">Tictac Studio Radio</p>
+      <p class="eyebrow">TIC-TAC Hebdo · Radio</p>
+      <p class="lead">Reporteurs, playlists et diffusion — pas de site web.</p>
       <p class="meta-line" id="appVersionLine" hidden></p>
     </header>
-    <section class="card" id="sessionBox">
+    <section class="panel" id="sessionBox">
       <p class="status" id="sessionStatus">Analyse des sessions locales…</p>
       <p class="hint" id="sessionHint">Playlists, jingles et lecture locale marchent sans login ni internet. Seule la connexion aux reporteurs (login / sync / présence) exige le réseau.</p>
     </section>
-    <section class="card form" id="radioOnlyBox">
+    <section class="panel" id="radioOnlyBox">
       <h2>Radio locale</h2>
       <p class="hint">Préparer playlists / jingles et jouer hors ligne — sans compte WordPress.</p>
       <button type="button" class="btn primary" id="btnRadioOnly">Continuer — radio locale</button>
     </section>
-    <form class="card form" id="loginForm">
+    <form class="panel form" id="loginForm">
       <h2>Connexion reporteurs</h2>
       <p class="hint">Compte administrateur tictachebdo.cd — internet requis (reporteurs uniquement)</p>
       <label for="username">Identifiant ou e-mail</label>
@@ -39,22 +39,22 @@
     </form>
   </div>
 
-  <div id="view-studio" class="view" hidden>
+  <div id="view-studio" class="view view-studio" hidden>
     <header class="bar">
-      <div>
-        <p class="eyebrow">Régie</p>
-        <h1 id="studioTitle">Reporters connectés</h1>
+      <div class="bar-brand">
+        <p class="brand brand-sm">Tictac Studio Radio</p>
+        <h1 id="studioTitle">Reporteurs connectés</h1>
       </div>
       <div class="bar-actions">
-        <span class="pill" id="netStatus" title="État réseau">Réseau…</span>
-        <span class="pill" id="airNow" title="À l’antenne">—</span>
-        <span class="pill" id="listenStatus">En attente…</span>
+        <span class="status-chip" id="netStatus" title="État réseau">Réseau…</span>
+        <span class="status-chip" id="airNow" title="À l’antenne">—</span>
+        <span class="status-chip" id="listenStatus">En attente…</span>
         <button type="button" class="btn ghost" id="btnSync">Sync reporteurs</button>
         <button type="button" class="btn ghost" id="btnStop" hidden>Tout couper</button>
         <button type="button" class="btn ghost" id="btnLogout">Déconnexion</button>
       </div>
     </header>
-    <p class="meta-line" id="studioTimer">Régie ouverte : <strong>00:00</strong></p>
+    <p class="meta-line" id="studioTimer">Studio ouvert : <strong>00:00</strong></p>
     <p class="meta-line" id="authLine"></p>
     <p class="meta-line" id="cacheLine"></p>
 
@@ -65,16 +65,38 @@
       <button type="button" class="tab" data-tab="stream">Diffusion</button>
     </nav>
 
-    <section class="now-playing card" id="nowPlaying" hidden>
-      <p class="eyebrow">À l’antenne</p>
-      <p class="np-current"><strong id="npCurrent">—</strong></p>
-      <p class="np-next meta-line">À suivre : <span id="npNext">—</span></p>
-      <p class="meta-line" id="npMeta"></p>
+    <!-- Zone de lecture My Radiomatisme : En cours / À suivre / transport -->
+    <section class="antenna" id="nowPlaying" hidden aria-live="polite">
+      <div class="antenna-head">
+        <p class="eyebrow" id="npStateLabel">À l’antenne</p>
+        <p class="antenna-mode" id="npMode">—</p>
+      </div>
+      <div class="antenna-grid">
+        <div class="antenna-block antenna-now">
+          <p class="antenna-label">En cours</p>
+          <p class="antenna-title" id="npCurrent">—</p>
+        </div>
+        <div class="antenna-block antenna-next">
+          <p class="antenna-label">À suivre</p>
+          <p class="antenna-title antenna-title-next" id="npNext">—</p>
+        </div>
+      </div>
+      <div class="antenna-progress" aria-hidden="true">
+        <div class="antenna-progress-track">
+          <div class="antenna-progress-fill" id="npProgress"></div>
+        </div>
+        <div class="antenna-times">
+          <span id="npElapsed">0:00</span>
+          <span id="npRemaining">—</span>
+        </div>
+      </div>
       <div class="transport">
-        <button type="button" class="btn ghost btn-compact" id="btnRadioPlay">Lecture</button>
+        <button type="button" class="btn primary btn-compact" id="btnRadioPlay">Lecture</button>
+        <button type="button" class="btn ghost btn-compact" id="btnRadioPause">Pause</button>
         <button type="button" class="btn ghost btn-compact" id="btnRadioSkip">Suivant</button>
         <button type="button" class="btn ghost btn-compact" id="btnRadioStop">Stop</button>
       </div>
+      <p class="meta-line" id="npMeta"></p>
     </section>
 
     <div id="panel-reporters" class="tab-panel">
@@ -93,91 +115,137 @@
     </div>
 
     <div id="panel-playlist" class="tab-panel" hidden>
-      <div class="card form">
-        <h2>Playlist antenne</h2>
-        <p class="hint">Inspiration My Radiomatisme : file + modes de lecture (ordre / aléatoire / cycle mélangé).</p>
-        <label for="playMode">Mode de lecture</label>
-        <select id="playMode">
-          <option value="sequential">Ordre (sequential)</option>
-          <option value="random">Aléatoire (random)</option>
-          <option value="shuffle_cycle">Cycle mélangé (shuffle_cycle)</option>
-        </select>
-        <label class="check-row"><input type="checkbox" id="plLoop" checked> Boucle</label>
-        <label for="importSongPath">Importer un fichier (chemin local)</label>
-        <div class="row-actions">
-          <input id="importSongPath" placeholder="C:\Musique\titre.mp3">
-          <button type="button" class="btn ghost btn-compact" id="btnImportSong">Importer</button>
+      <header class="section-head">
+        <div>
+          <h2>File d’antenne</h2>
+          <p class="hint">Tête de file = prochain titre. Double-clic = lire maintenant.</p>
         </div>
-        <button type="button" class="btn ghost btn-compact" id="btnSavePlaylist">Enregistrer la file</button>
-        <p class="err" id="plErr" hidden></p>
+      </header>
+      <div class="toolbar">
+        <label class="toolbar-field">
+          <span>Mode</span>
+          <select id="playMode">
+            <option value="sequential">Ordre</option>
+            <option value="random">Aléatoire</option>
+            <option value="shuffle_cycle">Cycle mélangé</option>
+          </select>
+        </label>
+        <label class="check-row toolbar-check"><input type="checkbox" id="plLoop" checked> Boucle</label>
+        <div class="toolbar-grow row-actions">
+          <input id="importSongPath" placeholder="C:\Musique\titre.mp3" aria-label="Chemin fichier à importer">
+          <button type="button" class="btn ghost btn-compact" id="btnImportSong">Importer</button>
+          <button type="button" class="btn ghost btn-compact" id="btnSavePlaylist">Enregistrer</button>
+        </div>
       </div>
-      <ul id="playlistItems" class="media-list"></ul>
+      <p class="err" id="plErr" hidden></p>
+      <p class="list-caption" id="plQueueCaption">File <span id="plCount">0</span></p>
+      <ul id="playlistItems" class="media-list queue-list"></ul>
+      <p class="list-caption">Bibliothèque (hors file)</p>
+      <ul id="playlistLib" class="media-list lib-list"></ul>
       <p class="empty" id="plEmpty">Aucun titre. Importez des fichiers audio.</p>
     </div>
 
     <div id="panel-jingles" class="tab-panel" hidden>
-      <div class="card form">
-        <h2>Jingles</h2>
-        <p class="hint">Cartouche + inserts entre titres / horaires (logique My Radiomatisme).</p>
-        <label for="importJinglePath">Importer un jingle (chemin local)</label>
-        <div class="row-actions">
-          <input id="importJinglePath" placeholder="C:\Jingles\ident.mp3">
+      <header class="section-head">
+        <div>
+          <h2>Cartouche</h2>
+          <p class="hint">Un clic = jingle immédiat à l’antenne.</p>
+        </div>
+      </header>
+      <div id="jingleCart" class="cartouche" aria-label="Cartouche jingles"></div>
+      <p class="empty" id="cartEmpty" hidden>Aucun jingle — importez pour remplir la cartouche.</p>
+
+      <header class="section-head section-head-spaced">
+        <div>
+          <h2>Programmation</h2>
+          <p class="hint">Inserts entre titres et horaires (pool + tirage).</p>
+        </div>
+      </header>
+      <div class="toolbar toolbar-wrap">
+        <div class="toolbar-grow row-actions">
+          <input id="importJinglePath" placeholder="C:\Jingles\ident.mp3" aria-label="Chemin jingle">
           <button type="button" class="btn ghost btn-compact" id="btnImportJingle">Importer</button>
         </div>
-        <label class="check-row"><input type="checkbox" id="btEnabled"> Insert entre titres</label>
-        <label for="btEvery">Tous les N titres</label>
-        <input id="btEvery" type="number" min="1" value="3">
-        <label for="btPick">Tirage du pool</label>
-        <select id="btPick">
-          <option value="random">Aléatoire</option>
-          <option value="sequential">Ordre</option>
-        </select>
-        <label for="clockTime">Horaire (HH:MM)</label>
+        <label class="check-row toolbar-check"><input type="checkbox" id="btEnabled"> Entre titres</label>
+        <label class="toolbar-field">
+          <span>Tous les N</span>
+          <input id="btEvery" type="number" min="1" value="3">
+        </label>
+        <label class="toolbar-field">
+          <span>Tirage</span>
+          <select id="btPick">
+            <option value="random">Aléatoire</option>
+            <option value="sequential">Ordre</option>
+          </select>
+        </label>
         <div class="row-actions">
-          <input id="clockTime" placeholder="08:00">
-          <button type="button" class="btn ghost btn-compact" id="btnAddClock">Ajouter horaire</button>
+          <input id="clockTime" placeholder="08:00" aria-label="Horaire HH:MM">
+          <button type="button" class="btn ghost btn-compact" id="btnAddClock">+ Horaire</button>
+          <button type="button" class="btn ghost btn-compact" id="btnSaveJingles">Enregistrer</button>
         </div>
-        <button type="button" class="btn ghost btn-compact" id="btnSaveJingles">Enregistrer programmation</button>
-        <p class="err" id="jgErr" hidden></p>
       </div>
-      <div id="jingleCart" class="cartouche"></div>
+      <p class="err" id="jgErr" hidden></p>
+      <p class="list-caption">Pool &amp; bibliothèque</p>
       <ul id="jingleList" class="media-list"></ul>
+      <p class="list-caption">Horaires</p>
       <ul id="clockList" class="media-list"></ul>
     </div>
 
     <div id="panel-stream" class="tab-panel" hidden>
-      <div class="card form" id="streamForm">
-        <h2>Diffusion Icecast / Shoutcast</h2>
-        <p class="hint">Config locale uniquement (jamais envoyée à tictachebdo.cd). Prod TIC-TAC : Icecast.</p>
-        <label for="stProtocol">Protocole</label>
-        <select id="stProtocol">
-          <option value="icecast">Icecast (recommandé)</option>
-          <option value="shoutcast">Shoutcast</option>
-        </select>
-        <label for="stHost">Host</label>
-        <input id="stHost" autocomplete="off">
-        <label for="stPort">Port</label>
-        <input id="stPort" type="number" min="1" max="65535">
-        <label for="stMount">Mount</label>
-        <input id="stMount" placeholder="/stream">
-        <label for="stUser">Utilisateur</label>
-        <input id="stUser" autocomplete="off">
-        <label for="stPass">Mot de passe SOURCE</label>
-        <input id="stPass" type="password" autocomplete="new-password" placeholder="••••••••">
-        <label for="stBitrate">Bitrate (kbps)</label>
-        <input id="stBitrate" type="number" min="32" max="320" value="128">
-        <label for="stFfmpeg">Chemin ffmpeg (optionnel)</label>
-        <input id="stFfmpeg" placeholder="laisser vide = PATH">
+      <header class="section-head">
+        <div>
+          <h2>Diffusion</h2>
+          <p class="hint">Config locale uniquement (jamais envoyée à tictachebdo.cd). Prod TIC-TAC : Icecast.</p>
+        </div>
+        <p class="stream-status" id="stStatus">Statut : —</p>
+      </header>
+      <form class="stream-form form" id="streamForm" onsubmit="return false;">
+        <div class="stream-grid">
+          <label class="toolbar-field">
+            <span>Protocole</span>
+            <select id="stProtocol">
+              <option value="icecast">Icecast (recommandé)</option>
+              <option value="shoutcast">Shoutcast</option>
+            </select>
+          </label>
+          <label class="toolbar-field">
+            <span>Host</span>
+            <input id="stHost" autocomplete="off">
+          </label>
+          <label class="toolbar-field">
+            <span>Port</span>
+            <input id="stPort" type="number" min="1" max="65535">
+          </label>
+          <label class="toolbar-field">
+            <span>Mount</span>
+            <input id="stMount" placeholder="/stream">
+          </label>
+          <label class="toolbar-field">
+            <span>Utilisateur</span>
+            <input id="stUser" autocomplete="off">
+          </label>
+          <label class="toolbar-field">
+            <span>Mot de passe SOURCE</span>
+            <input id="stPass" type="password" autocomplete="new-password" placeholder="••••••••">
+          </label>
+          <label class="toolbar-field">
+            <span>Bitrate (kbps)</span>
+            <input id="stBitrate" type="number" min="32" max="320" value="128">
+          </label>
+          <label class="toolbar-field">
+            <span>ffmpeg (optionnel)</span>
+            <input id="stFfmpeg" placeholder="vide = PATH">
+          </label>
+        </div>
         <label class="check-row"><input type="checkbox" id="stSsl"> SSL</label>
-        <div class="row-actions wrap">
+        <div class="row-actions wrap stream-actions">
           <button type="button" class="btn ghost btn-compact" id="btnSaveStream">Enregistrer</button>
           <button type="button" class="btn ghost btn-compact" id="btnTestStream">Tester</button>
           <button type="button" class="btn primary btn-compact" id="btnStartStream">Démarrer diffusion</button>
           <button type="button" class="btn ghost btn-compact" id="btnStopStream">Arrêter</button>
         </div>
-        <p class="meta-line" id="stStatus">Statut : —</p>
         <p class="err" id="stErr" hidden></p>
-      </div>
+      </form>
     </div>
   </div>
 

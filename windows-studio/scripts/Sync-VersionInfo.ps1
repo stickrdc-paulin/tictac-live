@@ -27,7 +27,7 @@ $out = Join-Path $Root 'version_info.txt'
 $content = @"
 # UTF-8
 #
-# Métadonnées Windows (Properties → Détails) pour TICTAC-Studio-Regie.exe.
+# Métadonnées Windows (Properties → Détails) pour Tictac-Studio-Radio.exe.
 # Généré depuis windows-studio/VERSION ($version) — ne pas éditer à la main ;
 # relancer Sync-VersionInfo.ps1 ou Build-Release.ps1.
 VSVersionInfo(
@@ -48,12 +48,12 @@ VSVersionInfo(
           '040C04B0',
           [
             StringStruct('CompanyName', 'STICK RDC SARLU'),
-            StringStruct('FileDescription', 'TICTAC Studio Regie — régie audio TIC-TAC Hebdo'),
+            StringStruct('FileDescription', 'Tictac Studio Radio — radio / régie audio TIC-TAC Hebdo'),
             StringStruct('FileVersion', '$version'),
-            StringStruct('InternalName', 'TICTAC-Studio-Regie'),
+            StringStruct('InternalName', 'Tictac-Studio-Radio'),
             StringStruct('LegalCopyright', 'Copyright (C) STICK RDC SARLU'),
-            StringStruct('OriginalFilename', 'TICTAC-Studio-Regie.exe'),
-            StringStruct('ProductName', 'TICTAC Studio Regie'),
+            StringStruct('OriginalFilename', 'Tictac-Studio-Radio.exe'),
+            StringStruct('ProductName', 'Tictac Studio Radio'),
             StringStruct('ProductVersion', '$version'),
           ]
         )

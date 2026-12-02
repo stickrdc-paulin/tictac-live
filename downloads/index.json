@@ -13,14 +13,14 @@
     "host": "github"
   },
   "windows_studio": {
-    "name": "TICTAC Studio Regie",
+    "name": "Tictac Studio Radio",
     "platform": "windows",
     "version": "1.2.1",
-    "filename": "TICTAC-Studio-Regie-1.2.1.exe",
+    "filename": "Tictac-Studio-Radio-1.2.1.exe",
     "github": "https://github.com/stickrdc-paulin/tictac-live",
-    "download": "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/TICTAC-Studio-Regie.exe",
-    "github_release": "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/TICTAC-Studio-Regie-1.2.1.exe",
-    "setup_github_release": "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/TICTAC-Studio-Regie-Setup.exe",
+    "download": "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/Tictac-Studio-Radio.exe",
+    "github_release": "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/Tictac-Studio-Radio-1.2.1.exe",
+    "setup_github_release": "https://github.com/stickrdc-paulin/tictac-live/releases/latest/download/Tictac-Studio-Radio-Setup.exe",
     "audience": "admin",
     "host": "github",
     "update_note": "Source unique : GitHub Releases. index.json = catalogue secours (raw). Jamais Verpex / tictachebdo.cd / stickrdc.cd."

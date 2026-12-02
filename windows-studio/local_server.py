@@ -128,7 +128,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/version":
             return self._json(
                 200,
-                {"ok": True, "version": APP_VERSION, "name": "TICTAC Studio Regie"},
+                {"ok": True, "version": APP_VERSION, "name": "Tictac Studio Radio"},
             )
         if path == "/update":
             # Hors ligne → available=False (pas de faux positif bloquant).
@@ -240,6 +240,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, ENGINE.skip())
         if path == "/radio/pause":
             return self._json(200, ENGINE.pause())
+        if path == "/radio/play-now":
+            body = self._read_json()
+            return self._json(200, ENGINE.play_now(str(body.get("id") or "")))
         if path == "/media/import":
             return self._media_import()
         if path == "/media/delete":

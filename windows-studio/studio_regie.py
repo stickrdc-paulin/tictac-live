@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-TICTAC Studio Regie — application Windows dédiée à la régie audio.
+Tictac Studio Radio — application Windows dédiée à la radio / régie audio.
 
 - UI locale (pas le site web) : radio locale (playlists / jingles) sans login
 - Internet seulement pour login / sync / présence reporteurs et diffusion Icecast
@@ -22,10 +22,13 @@ from app_update import get_update_status, is_newer
 from auth_session import APP_DIR, APP_VERSION
 from local_server import start_server
 
-TITLE = f"TICTAC Studio — Régie {APP_VERSION}"
-EXE_NAME = "TICTAC-Studio-Regie.exe"
-EXE_GLOB = "TICTAC-Studio-Regie*.exe"
-SETUP_GLOB = "TICTAC-Studio-Regie-Setup*.exe"
+TITLE = f"Tictac Studio Radio {APP_VERSION}"
+EXE_NAME = "Tictac-Studio-Radio.exe"
+EXE_GLOB = "Tictac-Studio-Radio*.exe"
+SETUP_GLOB = "Tictac-Studio-Radio-Setup*.exe"
+# Ancien nom produit (nettoyage MAJ)
+LEGACY_EXE_GLOB = "TICTAC-Studio-Regie*.exe"
+LEGACY_SETUP_GLOB = "TICTAC-Studio-Regie-Setup*.exe"
 
 
 def _is_frozen() -> bool:
@@ -48,7 +51,7 @@ def _read_installed_version(version_file: Path) -> str:
 
 
 def _kill_other_instances() -> None:
-    """Ferme les anciennes instances TICTAC Studio (sauf le processus courant)."""
+    """Ferme les anciennes instances Tictac Studio Radio (sauf le processus courant)."""
     if os.name != "nt":
         return
     me = os.getpid()
@@ -69,8 +72,8 @@ def _kill_other_instances() -> None:
             continue
         name = parts[0].lower()
         if name != self_name and name != EXE_NAME.lower():
-            # Aussi tuer les copies versionnées / renommées TICTAC-Studio-Regie*.exe
-            if not name.startswith("tictac-studio-regie") or not name.endswith(".exe"):
+            # Aussi tuer les copies versionnées / renommées Tictac-Studio-Radio*.exe (et ancien Regie)
+            if not (name.startswith("tictac-studio-radio") or name.startswith("tictac-studio-regie")) or not name.endswith(".exe"):
                 continue
         try:
             pid = int(parts[1])
@@ -116,8 +119,10 @@ def _candidate_dirs() -> list[Path]:
         local / "TICTAC-Studio",
         local / "Programs" / "TICTAC-Studio",
         prog / "TICTAC-Studio",
-        prog / "TICTAC Studio Regie",
+        prog / "Tictac Studio Radio",
+        prog / "TICTAC Studio Regie",  # ancien nom produit
         prog86 / "TICTAC-Studio",
+        prog86 / "Tictac Studio Radio",
         prog86 / "TICTAC Studio Regie",
         Path(r"E:\STICKHOSTING\tictac-live\windows-studio"),
         Path(r"E:\STICKHOSTING\tictac-live\downloads"),
@@ -142,7 +147,12 @@ def _retire_old_copies(canonical: Path, also_self: bool = False) -> None:
         if not folder.is_dir():
             continue
         try:
-            matches = list(folder.glob(EXE_GLOB)) + list(folder.glob(SETUP_GLOB))
+            matches = (
+                list(folder.glob(EXE_GLOB))
+                + list(folder.glob(SETUP_GLOB))
+                + list(folder.glob(LEGACY_EXE_GLOB))
+                + list(folder.glob(LEGACY_SETUP_GLOB))
+            )
         except OSError:
             continue
         for path in matches:
