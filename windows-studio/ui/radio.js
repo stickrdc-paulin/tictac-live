@@ -181,7 +181,7 @@
       const panel = $('panel-' + id);
       if (panel) panel.hidden = id !== name;
     });
-    if (studioTitle) studioTitle.textContent = titles[name] || 'Régie';
+    if (studioTitle) studioTitle.textContent = titles[name] || 'Radio';
     if (nowPlaying) nowPlaying.hidden = name === 'reporters';
     if (name === 'playlist') refreshPlaylist().catch(() => {});
     if (name === 'jingles') refreshJingles().catch(() => {});

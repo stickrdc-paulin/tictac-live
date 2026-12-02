@@ -128,7 +128,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/version":
             return self._json(
                 200,
-                {"ok": True, "version": APP_VERSION, "name": "TICTAC Studio Regie"},
+                {"ok": True, "version": APP_VERSION, "name": "Tictac Studio Radio"},
             )
         if path == "/update":
             # Hors ligne → available=False (pas de faux positif bloquant).

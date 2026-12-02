@@ -44,7 +44,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name="TICTAC-Studio-Regie",
+    name="Tictac-Studio-Radio",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

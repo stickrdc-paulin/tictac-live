@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Session WordPress pour TICTAC Studio Regie (cookies navigateur ou login)."""
+"""Session WordPress pour Tictac Studio Radio (cookies navigateur ou login)."""
 from __future__ import annotations
 
 import json

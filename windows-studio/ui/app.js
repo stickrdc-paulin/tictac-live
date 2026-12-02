@@ -244,7 +244,7 @@
 
   function tickStudioClock() {
     const openFor = (Date.now() - studioOpenedAt) / 1000;
-    let html = 'Régie ouverte : <strong>' + TtDirect.formatDuration(openFor) + '</strong>';
+    let html = 'Studio ouvert : <strong>' + TtDirect.formatDuration(openFor) + '</strong>';
     if (channels.size) {
       const parts = [...channels.values()].map((ch) => escapeHtml(ch.name) + ' ' + TtDirect.formatDuration((Date.now() - ch.listenStartedAt) / 1000));
       html += ' · Mix : ' + parts.join(' · ');

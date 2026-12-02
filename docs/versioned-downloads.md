@@ -2,7 +2,7 @@
 
 ## Principe : GitHub Releases uniquement
 
-Les apps **TICTAC LIVE** (APK) et **TICTAC Studio Regie** (EXE) ne se téléchargent / ne se mettent à jour **que** depuis :
+Les apps **TICTAC LIVE** (APK) et **Tictac Studio Radio** (EXE) ne se téléchargent / ne se mettent à jour **que** depuis :
 
 `https://github.com/stickrdc-paulin/tictac-live/releases/...`
 
@@ -26,10 +26,10 @@ Publier une **GitHub Release** (tag `vX.Y.Z` + assets) met à jour en même temp
 | Rôle | Nom (obligatoire) | Optionnel versionné |
 |------|-------------------|---------------------|
 | APK stable (`latest/download`) | `TICTAC-LIVE.apk` | `TICTAC-LIVE-X.Y.Z.apk` |
-| EXE stable Windows | `TICTAC-Studio-Regie.exe` | `TICTAC-Studio-Regie-X.Y.Z.exe` |
-| Setup Inno (si build) | — | `TICTAC-Studio-Regie-Setup-X.Y.Z.exe` |
+| EXE stable Windows | `Tictac-Studio-Radio.exe` | `Tictac-Studio-Radio-X.Y.Z.exe` |
+| Setup Inno (si build) | — | `Tictac-Studio-Radio-Setup-X.Y.Z.exe` |
 
-Les URLs stables `releases/latest/download/TICTAC-LIVE.apk` et `…/TICTAC-Studio-Regie.exe` ne changent **jamais** de chemin : seul le fichier derrière `latest` change.
+Les URLs stables `releases/latest/download/TICTAC-LIVE.apk` et `…/Tictac-Studio-Radio.exe` ne changent **jamais** de chemin : seul le fichier derrière `latest` change.
 
 ## Flux de publication
 

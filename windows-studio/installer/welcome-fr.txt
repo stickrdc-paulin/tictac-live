@@ -1,19 +1,7 @@
-TICTAC Studio Regie
-Installateur — régie audio TIC-TAC Hebdo (STICK RDC SARLU)
+Tictac Studio Radio
+Installateur — radio / régie audio TIC-TAC Hebdo (STICK RDC SARLU)
 
-Ce que contient cette version
-- Régie offline (session en cache, sync reporteurs quand le réseau revient)
-- Diffusion Icecast / Shoutcast
-- Playlist antenne (ordre / aléatoire / cycle mélangé)
-- Jingles (cartouche, inserts, horaires)
-
-Installation propre
-- Même AppId : remplace l’ancienne installation
-- Retire les EXE portables / Setup précédents (Bureau, Téléchargements, Program Files, LocalAppData)
-- Un seul raccourci Bureau vers %LOCALAPPDATA%\TICTAC-Studio\
-
-Mises à jour
-- Uniquement via GitHub Releases (stickrdc-paulin/tictac-live)
-
-La version exacte apparaît sur l’écran d’accueil de cet assistant
-et dans les propriétés du fichier Setup (clic droit → Propriétés → Détails).
+Ce que vous obtenez :
+- Radio locale hors ligne (playlists, jingles, lecture)
+- Connexion reporteurs (session en cache, sync quand le réseau revient)
+- Diffusion Icecast / Shoutcast (onglet Diffusion)
