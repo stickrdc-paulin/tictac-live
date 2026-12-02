@@ -340,7 +340,8 @@ h2 {
 }
 .path-fallback summary { cursor: pointer; color: var(--muted); }
 .path-fallback[open] summary { margin-bottom: .4rem; }
-#panel-playlist.is-drop-target {
+#panel-playlist.is-drop-target,
+#panel-jingles.is-drop-target {
   outline: 2px dashed var(--signal);
   outline-offset: 4px;
   background: rgba(224, 137, 44, 0.06);

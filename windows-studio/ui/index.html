@@ -163,11 +163,29 @@
       <header class="section-head">
         <div>
           <h2>Cartouche</h2>
-          <p class="hint">Un clic = jingle immédiat à l’antenne.</p>
+          <p class="hint">Pads 1 clic à l’antenne. Ajoutez des jingles (1 / plusieurs / dossier) ou glissez-déposez.</p>
         </div>
       </header>
+      <div class="import-actions row-actions">
+        <button type="button" class="btn primary btn-compact" id="btnAddJingle">Ajouter…</button>
+        <button type="button" class="btn ghost btn-compact" id="btnAddJingles">Ajouter plusieurs…</button>
+        <button type="button" class="btn ghost btn-compact" id="btnAddJingleFolder">Ajouter un dossier…</button>
+      </div>
+      <p class="hint import-hint">Les jingles importés apparaissent dans la cartouche (pads).</p>
+      <input type="file" id="fileJingleOne" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac" hidden>
+      <input type="file" id="fileJingleMany" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac" multiple hidden>
+      <input type="file" id="fileJingleFolder" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac" webkitdirectory directory multiple hidden>
+      <details class="path-fallback">
+        <summary>Chemin manuel (avancé)</summary>
+        <div class="row-actions">
+          <input id="importJinglePath" placeholder="C:\Jingles\ident.mp3" aria-label="Chemin jingle">
+          <button type="button" class="btn ghost btn-compact" id="btnImportJingle">Importer chemin</button>
+        </div>
+      </details>
+      <p class="err" id="jgImportErr" hidden></p>
+      <p class="meta-line" id="jgImportStatus" hidden></p>
       <div id="jingleCart" class="cartouche" aria-label="Cartouche jingles"></div>
-      <p class="empty" id="cartEmpty" hidden>Aucun jingle — importez pour remplir la cartouche.</p>
+      <p class="empty" id="cartEmpty" hidden>Aucun jingle — utilisez Ajouter… pour remplir la cartouche.</p>
 
       <header class="section-head section-head-spaced">
         <div>
@@ -176,21 +194,6 @@
         </div>
       </header>
       <div class="toolbar toolbar-wrap">
-        <div class="import-actions row-actions">
-          <button type="button" class="btn primary btn-compact" id="btnAddJingle">Ajouter jingle…</button>
-          <button type="button" class="btn ghost btn-compact" id="btnAddJingles">Ajouter plusieurs…</button>
-          <button type="button" class="btn ghost btn-compact" id="btnAddJingleFolder">Ajouter un dossier…</button>
-        </div>
-        <input type="file" id="fileJingleOne" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac" hidden>
-        <input type="file" id="fileJingleMany" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac" multiple hidden>
-        <input type="file" id="fileJingleFolder" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac" webkitdirectory directory multiple hidden>
-        <details class="path-fallback">
-          <summary>Chemin manuel (avancé)</summary>
-          <div class="row-actions">
-            <input id="importJinglePath" placeholder="C:\Jingles\ident.mp3" aria-label="Chemin jingle">
-            <button type="button" class="btn ghost btn-compact" id="btnImportJingle">Importer chemin</button>
-          </div>
-        </details>
         <label class="check-row toolbar-check"><input type="checkbox" id="btEnabled"> Entre titres</label>
         <label class="toolbar-field">
           <span>Tous les N</span>
