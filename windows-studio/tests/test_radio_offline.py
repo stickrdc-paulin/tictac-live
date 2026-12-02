@@ -258,6 +258,43 @@ class RadioOfflineTests(unittest.TestCase):
             httpd.shutdown()
             threading.Thread(target=httpd.server_close, daemon=True).start()
 
+    def test_play_now_jumps_to_chosen_track(self) -> None:
+        """Double-clic file : play-now lit le titre choisi immédiatement."""
+        from radio_engine import ENGINE
+        from radio_store import get_active_playlist, import_media_file, update_playlist
+
+        a = import_media_file(str(self.tone), kind="song", title="Now-A")
+        b_path = self.tmp / "tone-now-b.wav"
+        _write_tone(b_path)
+        b = import_media_file(str(b_path), kind="song", title="Now-B")
+        pl = get_active_playlist()
+        update_playlist(
+            pl["id"],
+            {
+                "items": [
+                    {"media_id": a["id"], "order": 0},
+                    {"media_id": b["id"], "order": 1},
+                ],
+                "loop": False,
+                "play_mode": "sequential",
+            },
+        )
+        st = ENGINE.play(stream=False)
+        self.assertTrue(st.get("playing"), st)
+        self.assertEqual(self._wait_current_id(ENGINE), a["id"], ENGINE.status())
+        jumped = ENGINE.play_now(b["id"])
+        self.assertTrue(jumped.get("ok"), jumped)
+        landed = None
+        deadline = time.time() + 3.0
+        while time.time() < deadline:
+            cur = (ENGINE.status().get("current") or {}).get("id")
+            if cur == b["id"]:
+                landed = cur
+                break
+            time.sleep(0.05)
+        self.assertEqual(landed, b["id"], ENGINE.status())
+        ENGINE.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

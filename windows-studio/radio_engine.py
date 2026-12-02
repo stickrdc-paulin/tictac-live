@@ -92,6 +92,7 @@ class RadioEngine:
         self._stop_event = threading.Event()
         self._skip_event = threading.Event()
         self._fire_jingle_id: str | None = None
+        self._play_now_id: str | None = None
         self._current: dict[str, Any] | None = None
         self._next: dict[str, Any] | None = None
         self._current_kind = "song"  # song | jingle
@@ -291,6 +292,8 @@ class RadioEngine:
         """
         if self._fire_jingle_id:
             return self._media_payload(self._fire_jingle_id, kind_override="jingle")
+        if self._play_now_id:
+            return self._media_payload(self._play_now_id, kind_override="song")
         # Si on vient de finir assez de chansons, jingle possible
         sched = load_jingle_schedule()
         bt = sched.get("between_tracks") or {}
@@ -440,9 +443,11 @@ class RadioEngine:
     def _worker_loop(self) -> None:
         while not self._stop_event.is_set():
             with self._lock:
-                # Fire jingle prioritaire
+                # Fire jingle prioritaire, puis « lire maintenant »
                 fire_id = self._fire_jingle_id
                 self._fire_jingle_id = None
+                play_now_id = self._play_now_id
+                self._play_now_id = None
                 item = None
                 kind = "song"
                 if fire_id:
@@ -450,6 +455,9 @@ class RadioEngine:
                     kind = "jingle"
                     if item:
                         self._last_jingle_id = fire_id
+                if not item and play_now_id:
+                    item = self._media_payload(play_now_id, kind_override="song")
+                    kind = "song"
                 if not item and self._current_kind == "song" and self._songs_since_jingle > 0:
                     # Après une chanson terminée normalement, tenter jingle
                     pass
@@ -600,6 +608,28 @@ class RadioEngine:
             st = self.play(stream=self._streaming)
             return {**st, "ok": True, "fired": mid}
         return {**self.status(), "ok": True, "fired": mid}
+
+    def play_now(self, media_id: str) -> dict[str, Any]:
+        """Lire un titre de la file immédiatement (double-clic My Radiomatisme)."""
+        mid = str(media_id or "").strip()
+        media = get_media(mid)
+        if not media or not resolve_media_path(media):
+            return {"ok": False, "error": "Média introuvable"}
+        with self._lock:
+            self._play_now_id = mid
+            self._paused = False
+            ids = self._playlist_song_ids()
+            if mid in ids:
+                # Après ce titre, reprendre la séquence juste derrière.
+                self._seq_index = (ids.index(mid) + 1) % len(ids)
+            already = self._playing
+            if already:
+                self._skip_event.set()
+                self._stop_proc()
+        if not already:
+            st = self.play(stream=self._streaming)
+            return {**st, "ok": True, "play_now": mid}
+        return {**self.status(), "ok": True, "play_now": mid}
 
 
 ENGINE = RadioEngine()
