@@ -364,6 +364,17 @@ class RadioOfflineTests(unittest.TestCase):
             self.assertEqual(code, 200, folder)
             self.assertGreaterEqual(folder.get("count") or 0, 1, folder)
 
+            code, listed = _json("POST", "/media/import-folder", {
+                "kind": "song",
+                "folder": str(self.tmp),
+                "recursive": False,
+                "list_only": True,
+            })
+            self.assertEqual(code, 200, listed)
+            self.assertTrue(listed.get("list_only"), listed)
+            self.assertGreaterEqual(len(listed.get("paths") or []), 1, listed)
+            self.assertEqual(listed.get("imported"), [])
+
             payload = base64.b64encode(self.tone.read_bytes()).decode("ascii")
             code, up = _json("POST", "/media/upload", {
                 "kind": "song",
@@ -374,6 +385,44 @@ class RadioOfflineTests(unittest.TestCase):
         finally:
             httpd.shutdown()
             threading.Thread(target=httpd.server_close, daemon=True).start()
+
+    def test_dialog_path_normalization_and_multi_coerce(self) -> None:
+        """Régression : une str ne doit jamais être itérée caractère par caractère."""
+        from studio_bridge import _coerce_multiple, _normalize_dialog_paths
+
+        self.assertEqual(
+            _normalize_dialog_paths(r"C:\Music\ZOOM0067.WAV"),
+            [r"C:\Music\ZOOM0067.WAV"],
+        )
+        self.assertEqual(
+            _normalize_dialog_paths((r"C:\a.mp3", r"C:\b.mp3")),
+            [r"C:\a.mp3", r"C:\b.mp3"],
+        )
+        self.assertEqual(_normalize_dialog_paths(None), [])
+        self.assertTrue(_coerce_multiple(True))
+        self.assertTrue(_coerce_multiple("many"))
+        self.assertTrue(_coerce_multiple({"multiple": 1}))
+        self.assertFalse(_coerce_multiple(False))
+        self.assertFalse(_coerce_multiple("one"))
+
+    def test_playlist_append_keeps_progressive_order(self) -> None:
+        """La file s’allonge en ordre d’import — pas de remplacement volatile."""
+        from radio_store import get_active_playlist, import_media_batch, update_playlist
+
+        b = self.tmp / "tone-prog-b.wav"
+        _write_tone(b)
+        batch = import_media_batch([str(self.tone), str(b)], kind="song")
+        self.assertEqual(batch["count"], 2, batch)
+        ids = [it["id"] for it in batch["imported"]]
+        pl = get_active_playlist()
+        update_playlist(
+            pl["id"],
+            {"items": [{"media_id": ids[0], "order": 0}, {"media_id": ids[1], "order": 1}]},
+        )
+        again = get_active_playlist()
+        got = [x["media_id"] for x in (again.get("items") or [])]
+        self.assertEqual(got, ids)
+        self.assertEqual(len(got), 2)
 
     def test_play_now_jumps_to_chosen_track(self) -> None:
         """Double-clic file : play-now lit le titre choisi immédiatement."""
