@@ -4,8 +4,8 @@
   const studioTitle = document.getElementById('studioTitle');
   const airNow = document.getElementById('airNow');
   const titles = {
-    reporters: 'Reporteurs connectés',
-    playlist: 'Playlist antenne',
+    reporters: 'Reporteurs',
+    playlist: 'Playlist',
     jingles: 'Jingles',
     stream: 'Diffusion',
   };
@@ -136,6 +136,7 @@
     const fill = $('npProgress');
     const elapsedEl = $('npElapsed');
     const remainEl = $('npRemaining');
+    const remainBig = $('npRemainingBig');
     if (!st || !st.playing) {
       if (fill) {
         fill.style.width = '0%';
@@ -143,6 +144,7 @@
       }
       if (elapsedEl) elapsedEl.textContent = '0:00';
       if (remainEl) remainEl.textContent = '—';
+      if (remainBig) remainBig.textContent = '—:—';
       return;
     }
     let elapsed = Number(st.elapsed_s) || 0;
@@ -157,8 +159,13 @@
       duration = Math.max(duration, Number(st.current.duration_ms) / 1000);
     }
     if (elapsedEl) elapsedEl.textContent = formatClock(elapsed);
-    if (remainEl) {
-      remainEl.textContent = duration > 0 ? ('−' + formatClock(Math.max(0, duration - elapsed))) : '—';
+    if (duration > 0) {
+      const left = Math.max(0, duration - elapsed);
+      if (remainEl) remainEl.textContent = '−' + formatClock(left);
+      if (remainBig) remainBig.textContent = formatClock(left);
+    } else {
+      if (remainEl) remainEl.textContent = '—';
+      if (remainBig) remainBig.textContent = formatClock(elapsed);
     }
     if (fill) {
       const pct = duration > 0 ? Math.min(100, (elapsed / duration) * 100) : 0;
@@ -182,7 +189,8 @@
       if (panel) panel.hidden = id !== name;
     });
     if (studioTitle) studioTitle.textContent = titles[name] || 'Radio';
-    if (nowPlaying) nowPlaying.hidden = name === 'reporters';
+    // Antenne toujours visible — console radio, pas onglet isolé
+    if (nowPlaying) nowPlaying.hidden = false;
     if (name === 'playlist') refreshPlaylist().catch(() => {});
     if (name === 'jingles') refreshJingles().catch(() => {});
     if (name === 'stream') refreshStream().catch(() => {});
@@ -765,7 +773,18 @@
     const cartItems = favIds.length
       ? mediaJingles.filter((m) => favSet.has(m.id))
       : mediaJingles.slice();
-    if (cartEmpty) cartEmpty.hidden = cartItems.length > 0;
+    if (cartEmpty) cartEmpty.hidden = true;
+
+    if (cart && !cartItems.length) {
+      for (let i = 0; i < 8; i += 1) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn ghost btn-compact cart-btn is-empty';
+        b.textContent = 'Vide';
+        b.disabled = true;
+        cart.appendChild(b);
+      }
+    }
 
     cartItems.forEach((m) => {
       if (!cart) return;
