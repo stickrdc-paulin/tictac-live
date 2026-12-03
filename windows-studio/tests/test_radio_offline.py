@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
+import unittest.mock as mock
 import wave
 from http.client import HTTPConnection
 from pathlib import Path
@@ -404,6 +407,46 @@ class RadioOfflineTests(unittest.TestCase):
         self.assertTrue(_coerce_multiple({"multiple": 1}))
         self.assertFalse(_coerce_multiple(False))
         self.assertFalse(_coerce_multiple("one"))
+
+    def test_pick_prefers_pywebview_over_win32(self) -> None:
+        """Régression 1.2.7 : jamais GetOpenFileName depuis js_api (freeze dialogue)."""
+        from studio_bridge import StudioBridge, _win32_parse_ofn_buffer
+
+        # Parse multi OFN : dir\\0f1\\0f2\\0\\0
+        raw = "C:\\Music\0ZOOM0067.WAV\0ZOOM0061.WAV\0\0"
+        buf = list(raw) + ["\0"] * 8
+        parsed = _win32_parse_ofn_buffer(buf, len(buf))
+        self.assertEqual(
+            parsed,
+            [
+                os.path.join("C:\\Music", "ZOOM0067.WAV"),
+                os.path.join("C:\\Music", "ZOOM0061.WAV"),
+            ],
+        )
+
+        fake_window = types.SimpleNamespace(
+            create_file_dialog=mock.Mock(
+                return_value=(r"C:\Music\ZOOM0067.WAV", r"C:\Music\ZOOM0061.WAV")
+            )
+        )
+        fake_webview = types.SimpleNamespace(
+            windows=[fake_window],
+            OPEN_DIALOG=10,
+            FileDialog=types.SimpleNamespace(OPEN=10, FOLDER=20),
+        )
+        with mock.patch.dict(sys.modules, {"webview": fake_webview}):
+            with mock.patch("studio_bridge._win32_pick_files") as win32:
+                out = StudioBridge().pick_many_audio_files()
+                win32.assert_not_called()
+        self.assertTrue(out.get("ok"), out)
+        self.assertEqual(out.get("via"), "pywebview")
+        self.assertEqual(
+            out.get("paths"),
+            [r"C:\Music\ZOOM0067.WAV", r"C:\Music\ZOOM0061.WAV"],
+        )
+        fake_window.create_file_dialog.assert_called_once()
+        kwargs = fake_window.create_file_dialog.call_args
+        self.assertTrue(kwargs.kwargs.get("allow_multiple") or kwargs[1].get("allow_multiple"))
 
     def test_playlist_append_keeps_progressive_order(self) -> None:
         """La file s’allonge en ordre d’import — pas de remplacement volatile."""
