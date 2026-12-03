@@ -3,7 +3,7 @@
 ; (fallback ci-dessous si compilation manuelle).
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.2.4"
+  #define MyAppVersion "1.2.5"
 #endif
 
 #define MyAppName "Tictac Studio Radio"
