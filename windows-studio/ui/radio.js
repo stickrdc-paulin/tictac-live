@@ -310,66 +310,112 @@
     renderPlaylistItems();
   }
 
+  function updatePlaylistCount() {
+    const countEl = $('plCount');
+    const items = (playlistState && playlistState.items) || [];
+    if (countEl) countEl.textContent = String(items.length);
+    const empty = $('plEmpty');
+    if (empty) empty.hidden = items.length > 0 || mediaSongs.length > 0;
+    return items.length;
+  }
+
+  function buildQueueRow(it, idx, itemsLen, byId) {
+    const m = byId[it.media_id];
+    const li = document.createElement('li');
+    li.className = 'media-row' + (idx === 0 ? ' is-head' : '');
+    li.setAttribute('data-id', it.media_id);
+    li.setAttribute('data-playable', '1');
+    li.title = 'Double-clic : lire maintenant';
+    const title = document.createElement('span');
+    title.className = 'media-title';
+    title.innerHTML = '<span class="media-idx">' + (idx + 1) + '.</span>'
+      + escapeHtml((m && m.title) || it.media_id)
+      + (idx === 0 ? ' <em class="meta">tête de file</em>' : '');
+    li.appendChild(title);
+    const actions = document.createElement('div');
+    actions.className = 'row-actions';
+    const up = document.createElement('button');
+    up.type = 'button';
+    up.className = 'btn ghost btn-compact';
+    up.textContent = '↑';
+    up.disabled = idx === 0;
+    up.onclick = (ev) => { ev.stopPropagation(); moveItem(idx, -1); };
+    const down = document.createElement('button');
+    down.type = 'button';
+    down.className = 'btn ghost btn-compact';
+    down.textContent = '↓';
+    down.disabled = idx === itemsLen - 1;
+    down.onclick = (ev) => { ev.stopPropagation(); moveItem(idx, 1); };
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'btn ghost btn-compact';
+    rm.textContent = 'Retirer';
+    rm.onclick = (ev) => {
+      ev.stopPropagation();
+      playlistState.items = ((playlistState && playlistState.items) || []).filter((_, i) => i !== idx);
+      renderPlaylistItems();
+    };
+    actions.appendChild(up);
+    actions.appendChild(down);
+    actions.appendChild(rm);
+    li.appendChild(actions);
+    li.addEventListener('dblclick', (ev) => {
+      if (ev.target.closest('button')) return;
+      playNowAt(idx).catch((e) => showMsg($('plErr'), e.message || 'Lecture impossible'));
+    });
+    return li;
+  }
+
+  /** File progressive : liste ordonnée stable qui s’allonge — pas de remplacement volatil. */
   function renderPlaylistItems() {
     const ul = $('playlistItems');
     const lib = $('playlistLib');
-    const empty = $('plEmpty');
-    const countEl = $('plCount');
     if (!ul) return;
-    ul.innerHTML = '';
-    if (lib) lib.innerHTML = '';
     const items = (playlistState && playlistState.items) || [];
     const byId = Object.fromEntries(mediaSongs.map((m) => [m.id, m]));
-    if (countEl) countEl.textContent = String(items.length);
-    if (empty) empty.hidden = items.length > 0 || mediaSongs.length > 0;
+    updatePlaylistCount();
 
-    items.forEach((it, idx) => {
-      const m = byId[it.media_id];
-      const li = document.createElement('li');
-      li.className = 'media-row' + (idx === 0 ? ' is-head' : '');
-      li.setAttribute('data-id', it.media_id);
-      li.setAttribute('data-playable', '1');
-      li.title = 'Double-clic : lire maintenant';
-      const title = document.createElement('span');
-      title.className = 'media-title';
-      title.innerHTML = '<span class="media-idx">' + (idx + 1) + '.</span>'
-        + escapeHtml((m && m.title) || it.media_id)
-        + (idx === 0 ? ' <em class="meta">tête de file</em>' : '');
-      li.appendChild(title);
-      const actions = document.createElement('div');
-      actions.className = 'row-actions';
-      const up = document.createElement('button');
-      up.type = 'button';
-      up.className = 'btn ghost btn-compact';
-      up.textContent = '↑';
-      up.disabled = idx === 0;
-      up.onclick = (ev) => { ev.stopPropagation(); moveItem(idx, -1); };
-      const down = document.createElement('button');
-      down.type = 'button';
-      down.className = 'btn ghost btn-compact';
-      down.textContent = '↓';
-      down.disabled = idx === items.length - 1;
-      down.onclick = (ev) => { ev.stopPropagation(); moveItem(idx, 1); };
-      const rm = document.createElement('button');
-      rm.type = 'button';
-      rm.className = 'btn ghost btn-compact';
-      rm.textContent = 'Retirer';
-      rm.onclick = (ev) => {
-        ev.stopPropagation();
-        playlistState.items = items.filter((_, i) => i !== idx);
-        renderPlaylistItems();
-      };
-      actions.appendChild(up);
-      actions.appendChild(down);
-      actions.appendChild(rm);
-      li.appendChild(actions);
-      li.addEventListener('dblclick', (ev) => {
-        if (ev.target.closest('button')) return;
-        playNowAt(idx).catch((e) => showMsg($('plErr'), e.message || 'Lecture impossible'));
+    const existing = Array.from(ul.querySelectorAll(':scope > .media-row'));
+    const existingIds = existing.map((row) => row.getAttribute('data-id') || '');
+    const nextIds = items.map((it) => it.media_id);
+    // Croissance pure en queue : append les nouveaux sans tout détruire (anti-flicker).
+    const isPureAppend = nextIds.length >= existingIds.length
+      && existingIds.every((id, i) => id === nextIds[i]);
+
+    if (isPureAppend && existingIds.length > 0) {
+      for (let idx = existingIds.length; idx < items.length; idx += 1) {
+        ul.appendChild(buildQueueRow(items[idx], idx, items.length, byId));
+      }
+      // Recalcul ↑/↓ disabled + tête de file sur la dernière tranche
+      Array.from(ul.querySelectorAll(':scope > .media-row')).forEach((row, idx) => {
+        row.classList.toggle('is-head', idx === 0);
+        const idxEl = row.querySelector('.media-idx');
+        if (idxEl) idxEl.textContent = (idx + 1) + '.';
+        const meta = row.querySelector('em.meta');
+        if (idx === 0 && !meta) {
+          const title = row.querySelector('.media-title');
+          if (title) {
+            const em = document.createElement('em');
+            em.className = 'meta';
+            em.textContent = 'tête de file';
+            title.appendChild(document.createTextNode(' '));
+            title.appendChild(em);
+          }
+        } else if (idx !== 0 && meta) {
+          meta.remove();
+        }
+        const buttons = row.querySelectorAll('button');
+        if (buttons[0]) buttons[0].disabled = idx === 0;
+        if (buttons[1]) buttons[1].disabled = idx === items.length - 1;
       });
-      ul.appendChild(li);
-    });
+    } else {
+      ul.innerHTML = '';
+      items.forEach((it, idx) => {
+        ul.appendChild(buildQueueRow(it, idx, items.length, byId));
+      });
+    }
 
+    if (lib) lib.innerHTML = '';
     const inPl = new Set(items.map((x) => x.media_id));
     const libTarget = lib || ul;
     mediaSongs.forEach((m) => {
@@ -384,7 +430,7 @@
       add.className = 'btn ghost btn-compact';
       add.textContent = 'Ajouter à la file';
       add.onclick = () => {
-        playlistState.items = (playlistState.items || []).concat([{ media_id: m.id, order: 0 }]);
+        playlistState.items = (playlistState.items || []).concat([{ media_id: m.id, order: (playlistState.items || []).length }]);
         renderPlaylistItems();
       };
       const del = document.createElement('button');
@@ -420,19 +466,10 @@
     const items = (playlistState.items || []).slice();
     if (idx < 0 || idx >= items.length) return;
     const mediaId = items[idx].media_id;
-    // Visuel My Radiomatisme : remonter en tête de file, puis lecture immédiate.
-    const [picked] = items.splice(idx, 1);
-    items.unshift(picked);
-    playlistState.items = items;
-    await api('POST', '/playlists/update', {
-      id: playlistState.id,
-      items: playlistState.items,
-      play_mode: $('playMode').value,
-      loop: $('plLoop').checked,
-    });
-    renderPlaylistItems();
+    // File progressive : ordre stable — lecture immédiate sans remonter / réordonner.
     const st = await api('POST', '/radio/play-now', { id: mediaId });
     if (st.error) throw new Error(st.error);
+    markPlayingInQueue(mediaId);
     renderNow(st);
   }
 
@@ -447,6 +484,11 @@
       && typeof window.pywebview.api.pick_audio_files === 'function');
   }
 
+  function hasNativeManyPicker() {
+    return !!(window.pywebview && window.pywebview.api
+      && typeof window.pywebview.api.pick_many_audio_files === 'function');
+  }
+
   function setImportStatus(msg, which) {
     const el = $(which === 'jingle' ? 'jgImportStatus' : 'plImportStatus');
     if (!el) return;
@@ -454,10 +496,13 @@
     el.textContent = msg || '';
   }
 
-  function summarizeImport(result, okLabel) {
+  function summarizeImport(result, okLabel, totalInQueue) {
     const imported = (result && result.imported) || [];
     const errors = (result && result.errors) || [];
     let msg = imported.length ? (imported.length + ' ' + okLabel) : 'Aucun fichier importé';
+    if (typeof totalInQueue === 'number' && totalInQueue >= 0) {
+      msg += ' — file : ' + totalInQueue + ' titre(s)';
+    }
     if (errors.length) {
       const skipped = errors.filter((e) => /40\s*Mo|trop volumineux/i.test(String(e.error || '')));
       const other = errors.length - skipped.length;
@@ -488,23 +533,63 @@
   async function appendImportedToPlaylist(imported) {
     if (!imported || !imported.length) return;
     playlistState = playlistState || { id: 'pl_default', items: [] };
-    const add = imported.map((it) => ({ media_id: it.id, order: 0 }));
+    const base = (playlistState.items || []).length;
+    const add = imported.map((it, i) => ({ media_id: it.id, order: base + i }));
     playlistState.items = (playlistState.items || []).concat(add);
+    // Médias locaux pour titres immédiats (file progressive avant refresh complet).
+    imported.forEach((it) => {
+      if (!it || !it.id) return;
+      if (!mediaSongs.some((m) => m.id === it.id)) mediaSongs = mediaSongs.concat([it]);
+    });
     await api('POST', '/playlists/update', {
       id: playlistState.id,
       items: playlistState.items,
       play_mode: $('playMode').value,
       loop: $('plLoop').checked,
     });
+    renderPlaylistItems();
   }
 
-  async function importDiskPaths(paths, kind) {
-    const cleaned = (paths || []).map((p) => String(p || '').trim()).filter(Boolean);
-    if (!cleaned.length) return { count: 0, imported: [], errors: [] };
-    if (cleaned.length === 1 && kind) {
-      // single still goes through batch for uniform handling
+  function normalizePickedPaths(raw) {
+    if (!raw) return [];
+    if (typeof raw === 'string') {
+      const s = raw.trim();
+      return s ? [s] : [];
     }
-    return api('POST', '/media/import-batch', { paths: cleaned, kind });
+    if (!Array.isArray(raw)) return [];
+    return raw.map((p) => String(p || '').trim()).filter(Boolean);
+  }
+
+  async function importDiskPaths(paths, kind, opts) {
+    const cleaned = normalizePickedPaths(paths);
+    if (!cleaned.length) return { count: 0, imported: [], errors: [] };
+    const progressive = !!(opts && opts.progressive);
+    const statusKind = kind === 'jingle' ? 'jingle' : 'song';
+    if (!progressive || cleaned.length === 1) {
+      return api('POST', '/media/import-batch', { paths: cleaned, kind });
+    }
+    // Import progressif : un fichier après l’autre, la file s’allonge à chaque pas.
+    const imported = [];
+    const errors = [];
+    for (let i = 0; i < cleaned.length; i += 1) {
+      setImportStatus('Import ' + (i + 1) + ' / ' + cleaned.length + '…', statusKind);
+      try {
+        const part = await api('POST', '/media/import-batch', { paths: [cleaned[i]], kind });
+        const batch = (part && part.imported) || [];
+        const errs = (part && part.errors) || [];
+        imported.push(...batch);
+        errors.push(...errs);
+        if (kind !== 'jingle' && batch.length) {
+          await appendImportedToPlaylist(batch);
+          updatePlaylistCount();
+        } else if (kind === 'jingle' && batch.length && typeof opts.onJingleProgress === 'function') {
+          await opts.onJingleProgress(batch, imported, i, cleaned.length);
+        }
+      } catch (e) {
+        errors.push({ path: cleaned[i], error: (e && e.message) || String(e) });
+      }
+    }
+    return { ok: true, imported, errors, count: imported.length, progressive: true };
   }
 
   async function importBrowserFiles(fileList, kind) {
@@ -515,9 +600,45 @@
       .map((f) => (typeof f.path === 'string' ? f.path : ''))
       .filter((p) => p && (p.includes('\\') || p.startsWith('/')));
     if (absPaths.length === files.length && absPaths.length > 0) {
-      return importDiskPaths(absPaths, kind);
+      return importDiskPaths(absPaths, kind, {
+        progressive: kind !== 'jingle' && absPaths.length > 1,
+      });
     }
-    setImportStatus('Envoi de ' + files.length + ' fichier(s)…', kind === 'jingle' ? 'jingle' : 'song');
+    const statusKind = kind === 'jingle' ? 'jingle' : 'song';
+    // Upload progressif fichier par fichier pour allonger la file progressivement
+    if (kind !== 'jingle' && files.length > 1) {
+      const imported = [];
+      const errors = [];
+      for (let i = 0; i < files.length; i += 1) {
+        const f = files[i];
+        setImportStatus('Import ' + (i + 1) + ' / ' + files.length + '…', statusKind);
+        if (f.size > 40 * 1024 * 1024) {
+          errors.push({
+            path: f.name,
+            error: 'Fichier trop volumineux (>40 Mo) pour l’import navigateur — utilisez Plusieurs… (dialogue Windows)',
+          });
+          continue;
+        }
+        try {
+          const data_base64 = await fileToBase64(f);
+          const part = await api('POST', '/media/upload', {
+            kind,
+            files: [{ filename: f.name, data_base64 }],
+          });
+          const batch = (part && part.imported) || [];
+          imported.push(...batch);
+          errors.push(...((part && part.errors) || []));
+          if (batch.length) {
+            await appendImportedToPlaylist(batch);
+            updatePlaylistCount();
+          }
+        } catch (e) {
+          errors.push({ path: f.name, error: (e && e.message) || String(e) });
+        }
+      }
+      return { ok: true, imported, errors, count: imported.length, progressive: true };
+    }
+    setImportStatus('Envoi de ' + files.length + ' fichier(s)…', statusKind);
     const payload = [];
     const skipped = [];
     for (const f of files) {
@@ -540,10 +661,22 @@
     return result;
   }
 
-  async function finishSongImport(result) {
-    const { imported, errors, msg } = summarizeImport(result, 'titre(s) ajouté(s) à la file');
-    await appendImportedToPlaylist(imported);
-    await refreshPlaylist();
+  async function finishSongImport(result, opts) {
+    const alreadyAppended = !!(result && result.progressive) || !!(opts && opts.alreadyAppended);
+    const imported = (result && result.imported) || [];
+    if (!alreadyAppended) {
+      await appendImportedToPlaylist(imported);
+    }
+    // Resync léger biblio / états sans flash si déjà progressif
+    try {
+      const media = await api('GET', '/media?kind=song');
+      mediaSongs = media.items || [];
+      renderPlaylistItems();
+    } catch (_) {
+      await refreshPlaylist();
+    }
+    const total = updatePlaylistCount();
+    const { errors, msg } = summarizeImport(result, 'titre(s) ajouté(s) à la file', total);
     setImportStatus(msg, 'song');
     if (!imported.length && errors.length) {
       showMsg($('plErr'), errors[0].error || 'Import impossible');
@@ -553,7 +686,8 @@
   }
 
   async function finishJingleImport(result) {
-    const { imported, errors, msg } = summarizeImport(result, 'jingle(s) ajouté(s) à la cartouche');
+    const imported = (result && result.imported) || [];
+    const { errors, msg } = summarizeImport(result, 'jingle(s) ajouté(s) à la cartouche', undefined);
     schedule = schedule || {};
     const bt = schedule.between_tracks || { jingle_ids: [] };
     bt.jingle_ids = (bt.jingle_ids || []).concat(imported.map((it) => it.id));
@@ -586,16 +720,31 @@
           const folder = picked.folder || (picked.paths && picked.paths[0]) || '';
           if (!folder) return;
           setImportStatus('Import du dossier…');
+          // Dossier : lister puis import progressif chemin par chemin
+          const listed = await api('POST', '/media/import-folder', {
+            folder, kind: 'song', recursive: true, list_only: true,
+          }).catch(() => null);
+          if (listed && Array.isArray(listed.paths) && listed.paths.length) {
+            const result = await importDiskPaths(listed.paths, 'song', { progressive: true });
+            await finishSongImport(result, { alreadyAppended: true });
+            return;
+          }
           const result = await api('POST', '/media/import-folder', { folder, kind: 'song', recursive: true });
           await finishSongImport(result);
           return;
         }
-        const picked = await window.pywebview.api.pick_audio_files(mode === 'many');
+        let picked;
+        if (mode === 'many' && hasNativeManyPicker()) {
+          picked = await window.pywebview.api.pick_many_audio_files();
+        } else {
+          picked = await window.pywebview.api.pick_audio_files(mode === 'many' ? true : false);
+        }
         if (!picked || !picked.ok) throw new Error((picked && picked.error) || 'Sélection annulée');
-        if (!(picked.paths || []).length) return;
-        setImportStatus('Import…');
-        const result = await importDiskPaths(picked.paths, 'song');
-        await finishSongImport(result);
+        const paths = normalizePickedPaths(picked.paths);
+        if (!paths.length) return;
+        setImportStatus(mode === 'many' ? ('Import de ' + paths.length + ' fichier(s)…') : 'Import…');
+        const result = await importDiskPaths(paths, 'song', { progressive: mode === 'many' && paths.length > 1 });
+        await finishSongImport(result, { alreadyAppended: !!(result && result.progressive) });
         return;
       }
       // Fallback navigateur
@@ -605,7 +754,7 @@
       input.onchange = async () => {
         try {
           if (!input.files || !input.files.length) return;
-          setImportStatus('Import…');
+          setImportStatus('Import de ' + input.files.length + ' fichier(s)…');
           const result = await importBrowserFiles(input.files, 'song');
           await finishSongImport(result);
         } catch (e) {
@@ -636,11 +785,17 @@
           await finishJingleImport(result);
           return;
         }
-        const picked = await window.pywebview.api.pick_audio_files(mode === 'many');
+        let picked;
+        if (mode === 'many' && hasNativeManyPicker()) {
+          picked = await window.pywebview.api.pick_many_audio_files();
+        } else {
+          picked = await window.pywebview.api.pick_audio_files(mode === 'many' ? true : false);
+        }
         if (!picked || !picked.ok) throw new Error((picked && picked.error) || 'Sélection annulée');
-        if (!(picked.paths || []).length) return;
+        const paths = normalizePickedPaths(picked.paths);
+        if (!paths.length) return;
         setImportStatus('Import…', 'jingle');
-        const result = await importDiskPaths(picked.paths, 'jingle');
+        const result = await importDiskPaths(paths, 'jingle');
         await finishJingleImport(result);
         return;
       }
@@ -694,7 +849,7 @@
         setImportStatus('Import…', kind === 'jingle' ? 'jingle' : 'song');
         const result = await importBrowserFiles(files, kind);
         if (kind === 'jingle') await finishJingleImport(result);
-        else await finishSongImport(result);
+        else await finishSongImport(result, { alreadyAppended: !!(result && result.progressive) });
       } catch (e) {
         showMsg($(kind === 'jingle' ? 'jgImportErr' : 'plErr') || $('jgErr'), e.message || 'Import impossible');
       }

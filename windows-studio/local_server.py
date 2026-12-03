@@ -566,6 +566,7 @@ class Handler(BaseHTTPRequestHandler):
         kind = str(body.get("kind") or "song")
         folder = str(body.get("folder") or body.get("path") or "").strip()
         recursive = bool(body.get("recursive", True))
+        list_only = bool(body.get("list_only"))
         if not folder:
             return self._json(400, {"ok": False, "error": "Dossier requis"})
         try:
@@ -574,6 +575,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(404, {"ok": False, "error": str(e)})
         except Exception as e:
             return self._json(500, {"ok": False, "error": str(e)})
+        if list_only:
+            return self._json(200, {
+                "ok": True,
+                "folder": folder,
+                "paths": paths,
+                "count": len(paths),
+                "imported": [],
+                "errors": [],
+                "list_only": True,
+            })
         if not paths:
             return self._json(200, {
                 "ok": True,
